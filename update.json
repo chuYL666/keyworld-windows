@@ -1,5 +1,5 @@
 {
   "version": "0.3.6",
-  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/dist/Keyworld-Windows.zip",
+  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/28028bfcb4598f6a52511a675ebeb45c04c020ba/dist/Keyworld-Windows.zip",
   "notes": "更新源多线路 + TLS1.2 修复；新增键盘使用统计面板。"
 }
