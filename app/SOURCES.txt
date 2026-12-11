@@ -1,0 +1,40 @@
+Keyworld recording sources / 录音来源
+
+Each model refers to the recording setup described below. Cases,
+plates, keycaps, recording gain and techniques affect the result.
+The library's playback levels are unsuitable for comparing measured dB.
+
+Mechvibes — Hải Nguyễn, MIT
+https://github.com/hainguyents13/mechvibes/tree/5047443d540d0cf6c6ccdcbd3e45ee91c357367a/soundpacks/keyboard
+CHERRY MX Red (ABS), Brown/Blue/Black (ABS and PBT),
+Everglide Crystal Purple, Everglide Oreo, and Topre Purple Hybrid (PBT).
+Original per-key timings for press and release. LICENSE-Mechvibes.txt.
+
+KBSim — Thomas Lai, MIT
+https://github.com/tplai/kbsim/tree/ba103f3b0afa9dab80447aa2e7e2ed80b6bd80e4/src/assets/audio
+Alpaca, Gateron Black Ink and Red Ink, NovelKeys Cream, Holy Panda,
+Turquoise Tealios, Kailh BOX Navy, Alps SKCM Blue, Buckling Spring, and Topre.
+Press recordings are mapped by keyboard row, with generic return and
+dedicated press/return clips for larger keys. LICENSE-KBSim.txt.
+
+Thock — MWLabs, CC BY 4.0
+https://thock.mwlabs.be
+https://github.com/mwlaboratories/thock/tree/cc96b96b1d129f64f05bf07cdc2a26db5a41a439/library
+19 Kailh Choc v1/v2 switch-tester recordings. Alternating recorded
+takes are assigned to keyboard positions and played once on key down.
+These recordings are used as one-shots, with no separate release clip.
+LICENSE-MWLabs.txt. https://creativecommons.org/licenses/by/4.0/
+
+LEOBOG Reaper — Josh Comeau (Button Sounds), adapted for Mechvibes by
+Dimitri Bouriez, MIT. Recorded on an EPOMAKER × LEOBOG Hi75.
+https://github.com/joshwcomeau/button-sounds
+https://mechvibes.com/sound-packs/leobog-hi75-reaper-switches
+LICENSE-ButtonSounds.txt.
+
+Akko Flash Magnetic — a1. ☆, CC BY 4.0. Recorded on a Verve68 HE.
+https://mechvibes.com/sound-packs/verve68-he
+https://creativecommons.org/licenses/by/4.0/
+
+Modifications: converted to 44.1 kHz mono PCM; trimmed lead-in silence,
+applied short edge fades and used a uniform gain cap per preset.
+Clips were repacked into WAV banks with a per-key frame index.

@@ -1,0 +1,617 @@
+[
+  {
+    "id": "red",
+    "name": "红轴",
+    "model": "CHERRY MX Red",
+    "type": "线性轴",
+    "edition": "ABS 键帽",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#e5758d",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "brown",
+    "name": "茶轴",
+    "model": "CHERRY MX Brown",
+    "type": "段落轴",
+    "edition": "ABS 键帽",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#f7eadd",
+      "#dcb89b",
+      "#bc835f",
+      "#72503b"
+    ]
+  },
+  {
+    "id": "blue",
+    "name": "青轴",
+    "model": "CHERRY MX Blue",
+    "type": "有声段落轴",
+    "edition": "ABS 键帽",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#e0edfd",
+      "#a6c7ec",
+      "#769fdf",
+      "#3c60a3"
+    ]
+  },
+  {
+    "id": "mx-black",
+    "name": "黑轴",
+    "model": "CHERRY MX Black",
+    "type": "线性轴",
+    "edition": "ABS 键帽",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#e8e7ed",
+      "#bdb8c9",
+      "#827991",
+      "#473f59"
+    ]
+  },
+  {
+    "id": "mx-black-pbt",
+    "name": "黑轴",
+    "model": "CHERRY MX Black",
+    "type": "线性轴",
+    "edition": "PBT 键帽",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#e8e7ed",
+      "#bdb8c9",
+      "#827991",
+      "#473f59"
+    ]
+  },
+  {
+    "id": "mx-brown-pbt",
+    "name": "茶轴",
+    "model": "CHERRY MX Brown",
+    "type": "段落轴",
+    "edition": "PBT 键帽",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#f7eadd",
+      "#dcb89b",
+      "#bc835f",
+      "#72503b"
+    ]
+  },
+  {
+    "id": "mx-blue-pbt",
+    "name": "青轴",
+    "model": "CHERRY MX Blue",
+    "type": "有声段落轴",
+    "edition": "PBT 键帽",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#e0edfd",
+      "#a6c7ec",
+      "#769fdf",
+      "#3c60a3"
+    ]
+  },
+  {
+    "id": "everglide-crystal-purple",
+    "name": "Everglide Crystal Purple",
+    "model": "Everglide Crystal Purple",
+    "type": "段落轴",
+    "edition": "逐键录音",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#f7eadd",
+      "#dcb89b",
+      "#bc835f",
+      "#72503b"
+    ]
+  },
+  {
+    "id": "everglide-oreo",
+    "name": "Everglide Oreo",
+    "model": "Everglide Oreo",
+    "type": "段落轴",
+    "edition": "逐键录音",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#f7eadd",
+      "#dcb89b",
+      "#bc835f",
+      "#72503b"
+    ]
+  },
+  {
+    "id": "topre-purple-hybrid",
+    "name": "Topre Purple Hybrid",
+    "model": "Topre Purple Hybrid",
+    "type": "静电容",
+    "edition": "PBT 键帽",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#eee5ff",
+      "#ccb1f4",
+      "#9a75d1",
+      "#604195"
+    ]
+  },
+  {
+    "id": "gateron-ink-black",
+    "name": "Gateron Black Ink",
+    "model": "Gateron Black Ink",
+    "type": "线性轴",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#e8e7ed",
+      "#bdb8c9",
+      "#827991",
+      "#473f59"
+    ]
+  },
+  {
+    "id": "gateron-ink-red",
+    "name": "Gateron Red Ink",
+    "model": "Gateron Red Ink",
+    "type": "线性轴",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#e5758d",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "novelkeys-cream",
+    "name": "NovelKeys Cream",
+    "model": "NovelKeys Cream",
+    "type": "线性轴",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#e5758d",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "alpaca",
+    "name": "Alpaca",
+    "model": "Alpaca",
+    "type": "线性轴",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#e5758d",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "holy-panda",
+    "name": "Holy Panda",
+    "model": "Holy Panda",
+    "type": "段落轴",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#f7eadd",
+      "#dcb89b",
+      "#bc835f",
+      "#72503b"
+    ]
+  },
+  {
+    "id": "turquoise-tealios",
+    "name": "Turquoise Tealios",
+    "model": "Turquoise Tealios",
+    "type": "线性轴",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#e5758d",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "kailh-box-navy",
+    "name": "Kailh BOX Navy",
+    "model": "Kailh BOX Navy",
+    "type": "有声段落轴",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#e0edfd",
+      "#a6c7ec",
+      "#769fdf",
+      "#3c60a3"
+    ]
+  },
+  {
+    "id": "skcm-blue-alps",
+    "name": "Alps SKCM Blue",
+    "model": "Alps SKCM Blue",
+    "type": "有声段落轴",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#e0edfd",
+      "#a6c7ec",
+      "#769fdf",
+      "#3c60a3"
+    ]
+  },
+  {
+    "id": "buckling-spring",
+    "name": "Buckling Spring",
+    "model": "Buckling Spring",
+    "type": "有声段落轴",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#e0edfd",
+      "#a6c7ec",
+      "#769fdf",
+      "#3c60a3"
+    ]
+  },
+  {
+    "id": "topre",
+    "name": "Topre",
+    "model": "Topre",
+    "type": "静电容",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#eee5ff",
+      "#ccb1f4",
+      "#9a75d1",
+      "#604195"
+    ]
+  },
+  {
+    "id": "leobog-reaper",
+    "name": "LEOBOG Reaper",
+    "model": "LEOBOG Reaper",
+    "type": "线性轴",
+    "edition": "Hi75",
+    "source": "Josh Comeau / Dimitri Bouriez",
+    "paired": true,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#e5758d",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "akko-flash-magnetic",
+    "name": "Akko Flash Magnetic",
+    "model": "Akko Flash Magnetic",
+    "type": "磁轴",
+    "edition": "Verve68 HE · Cherry 高度键帽",
+    "source": "a1. ☆ / Mechvibes",
+    "paired": true,
+    "colors": [
+      "#e1efff",
+      "#9cc4f0",
+      "#688bd1",
+      "#355da0"
+    ]
+  },
+  {
+    "id": "chocv1-ambient-twilight",
+    "name": "Kailh Choc v1 Ambients Twilight",
+    "model": "Kailh Choc v1 Ambients Twilight",
+    "type": "静音线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e2f4ef",
+      "#a9d3c5",
+      "#9caf7e",
+      "#387964"
+    ]
+  },
+  {
+    "id": "chocv1-nocturnal",
+    "name": "Kailh Choc v1 Ambients Nocturnal",
+    "model": "Kailh Choc v1 Ambients Nocturnal",
+    "type": "静音线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e2f4ef",
+      "#a9d3c5",
+      "#3a3f5c",
+      "#387964"
+    ]
+  },
+  {
+    "id": "chocv1-sunset",
+    "name": "Kailh Choc v1 Sunset",
+    "model": "Kailh Choc v1 Sunset",
+    "type": "段落轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#f7eadd",
+      "#dcb89b",
+      "#ff5f1f",
+      "#72503b"
+    ]
+  },
+  {
+    "id": "chocv2-autumn",
+    "name": "Kailh Choc v2 Autumn",
+    "model": "Kailh Choc v2 Autumn",
+    "type": "有声段落轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e0edfd",
+      "#a6c7ec",
+      "#f57c00",
+      "#3c60a3"
+    ]
+  },
+  {
+    "id": "chocv2-black-cloud",
+    "name": "Kailh Choc v2 Black Cloud",
+    "model": "Kailh Choc v2 Black Cloud",
+    "type": "段落轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#f7eadd",
+      "#dcb89b",
+      "#4a4f5a",
+      "#72503b"
+    ]
+  },
+  {
+    "id": "chocv2-blue",
+    "name": "Kailh Choc v2 Blue",
+    "model": "Kailh Choc v2 Blue",
+    "type": "有声段落轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e0edfd",
+      "#a6c7ec",
+      "#3d8be8",
+      "#3c60a3"
+    ]
+  },
+  {
+    "id": "chocv2-brown",
+    "name": "Kailh Choc v2 Brown",
+    "model": "Kailh Choc v2 Brown",
+    "type": "段落轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#f7eadd",
+      "#dcb89b",
+      "#a05a2c",
+      "#72503b"
+    ]
+  },
+  {
+    "id": "chocv2-deep-sea-island",
+    "name": "Kailh Choc v2 Deep Sea Island",
+    "model": "Kailh Choc v2 Deep Sea Island",
+    "type": "静音线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e2f4ef",
+      "#a9d3c5",
+      "#ec79b0",
+      "#387964"
+    ]
+  },
+  {
+    "id": "chocv2-deep-sea-islet",
+    "name": "Kailh Choc v2 Deep Sea Islet",
+    "model": "Kailh Choc v2 Deep Sea Islet",
+    "type": "静音线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e2f4ef",
+      "#a9d3c5",
+      "#93c5d0",
+      "#387964"
+    ]
+  },
+  {
+    "id": "chocv2-deep-sea-whale",
+    "name": "Kailh Choc v2 Deep Sea Whale",
+    "model": "Kailh Choc v2 Deep Sea Whale",
+    "type": "静音段落轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e2f4ef",
+      "#a9d3c5",
+      "#8b4a2a",
+      "#387964"
+    ]
+  },
+  {
+    "id": "chocv2-hide-mountain",
+    "name": "Kailh Choc v2 Hide Mountain",
+    "model": "Kailh Choc v2 Hide Mountain",
+    "type": "有声段落轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e0edfd",
+      "#a6c7ec",
+      "#6a7280",
+      "#3c60a3"
+    ]
+  },
+  {
+    "id": "chocv2-ice-cream",
+    "name": "Kailh Choc v2 Ice Cream",
+    "model": "Kailh Choc v2 Ice Cream",
+    "type": "线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#d8c2a0",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "chocv2-purple-swallowtail",
+    "name": "Kailh Choc v2 Purple Swallowtail",
+    "model": "Kailh Choc v2 Purple Swallowtail",
+    "type": "静音线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e2f4ef",
+      "#a9d3c5",
+      "#9472d8",
+      "#387964"
+    ]
+  },
+  {
+    "id": "chocv2-red",
+    "name": "Kailh Choc v2 Red",
+    "model": "Kailh Choc v2 Red",
+    "type": "线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#c0392b",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "chocv2-saker",
+    "name": "Kailh Choc v2 Saker Ultra-Short Travel",
+    "model": "Kailh Choc v2 Saker Ultra-Short Travel",
+    "type": "线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#f4a8d4",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "chocv2-spring",
+    "name": "Kailh Choc v2 Spring",
+    "model": "Kailh Choc v2 Spring",
+    "type": "线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#c8dca0",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "chocv2-summer",
+    "name": "Kailh Choc v2 Summer",
+    "model": "Kailh Choc v2 Summer",
+    "type": "有声段落轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e0edfd",
+      "#a6c7ec",
+      "#5fbfa0",
+      "#3c60a3"
+    ]
+  },
+  {
+    "id": "chocv2-white-rain",
+    "name": "Kailh Choc v2 White Rain",
+    "model": "Kailh Choc v2 White Rain",
+    "type": "线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#b4c4d4",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "chocv2-winter",
+    "name": "Kailh Choc v2 Winter",
+    "model": "Kailh Choc v2 Winter",
+    "type": "段落轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#f7eadd",
+      "#dcb89b",
+      "#7fc3e0",
+      "#72503b"
+    ]
+  }
+]

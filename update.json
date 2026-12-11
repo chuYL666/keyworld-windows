@@ -1,0 +1,5 @@
+{
+  "version": "0.3.3",
+  "url": "https://cdn.jsdelivr.net/gh/chuYL666/keyworld-windows@main/dist/Keyworld-Windows.zip",
+  "notes": "首个仓库版本：应用内更新弹窗改为自绘，新增内置更新源，检查更新不再需要本地清单。"
+}

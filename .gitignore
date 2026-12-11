@@ -1,0 +1,10 @@
+# 临时产物
+_update.zip
+*.log
+*.tmp
+Thumbs.db
+desktop.ini
+
+# 截图只在本地看，不进仓库
+预览.png
+更新弹窗.png

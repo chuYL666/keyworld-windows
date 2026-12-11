@@ -1,0 +1,2097 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7fa">
+  <meta name="description" content="用自己的键盘试听 CHERRY MX、Gateron、Kailh 等轴体的真实录音。">
+  <title>Keyworld — 键盘声音实验室</title>
+  <style>
+:root {
+  color-scheme: light;
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  color: #1e1b30;
+  background: #f7f7fa;
+  --muted: #625e74;
+  --line: #e6e3ee;
+  --purple: #6141c6;
+  --surface: #fff;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-width: 300px; }
+button, input, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 2px solid #724bdf;
+  outline-offset: 3px;
+}
+svg { width: 19px; height: 19px; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; fill: none; flex: 0 0 auto; }
+.icon-library, .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.site-header { border-bottom: 1px solid var(--line); background: #fff; }
+.header-inner, .page { width: min(calc(100% - 80px), 1120px); margin-inline: auto; }
+.header-inner { height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { text-decoration: none; color: #211d32; display: inline-flex; align-items: center; gap: 11px; font-size: 24px; font-weight: 800; letter-spacing: -.065em; }
+.brand-mark { width: 39px; height: 39px; display: grid; place-items: center; border-radius: 12px; color: white; background: #6b4bd4; box-shadow: inset 0 -3px 0 #5434b9; }
+.brand-mark svg { width: 23px; height: 23px; }
+.brand-label { margin-left: 7px; border-left: 1px solid var(--line); padding-left: 16px; font-size: 13px; color: var(--muted); font-weight: 550; letter-spacing: .025em; }
+
+.button { color: #3d3551; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 37px; border: 1px solid var(--line); border-radius: 9px; padding: 0 12px; background: #fff; font-size: 14px; font-weight: 650; white-space: nowrap; }
+.button:hover:not(:disabled) { border-color: #c9b9f0; color: var(--purple); background: #f8f5ff; }
+.button:disabled { color: #666174; background: #f4f2f7; }
+.button svg { width: 16px; height: 16px; }
+.sound-toggle { min-height: 38px; }
+
+.page { padding: 34px 0 40px; }
+.desktop-audio { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; color: var(--muted); font-size: 14px; }
+.desktop-audio[hidden] { display: none; }
+.hero { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(285px, 1fr); align-items: center; gap: 32px; padding: 30px 32px; border: 1px solid #e6ddf6; border-radius: 22px; background: radial-gradient(ellipse at 13% 95%, #f9f4ff, transparent 67%), linear-gradient(105deg, #f8f5ff 15%, #eee7ff 100%); }
+.intro h1 { font-size: clamp(35px, 4.4vw, 58px); line-height: 1.22; font-weight: 800; letter-spacing: -.045em; margin: 0 0 14px; }
+.intro h1 span { color: var(--purple); }
+.intro p { font-size: 16px; color: #59516c; line-height: 1.75; margin: 0; }
+.monitor { min-width: 0; padding: 15px 17px; border: 1px solid #e2d7fa; border-radius: 15px; background: #fcfaff; box-shadow: 0 5px 16px #3a257808; }
+.monitor-header, .monitor-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.monitor-title, .monitor-state { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 650; }
+.monitor-title svg { color: #704dcc; }
+.monitor-state { color: #58496e; }
+.monitor-state > span:first-child { flex: 0 0 7px; height: 7px; border-radius: 50%; background: var(--selected-color, #e16374); }
+#monitor-state { max-width: 185px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+#waveform { width: 100%; height: 59px; display: block; margin: 7px 0 10px; }
+.preview-button { min-height: 34px; padding-inline: 11px; color: #5a38b8; border-color: #e6dcfb; background: #f1ebff; }
+.preview-button svg { fill: currentColor; width: 14px; }
+.volume-control { display: flex; width: min(100%, 169px); align-items: center; gap: 7px; color: #665878; font-size: 13px; }
+.volume-control svg { width: 16px; height: 16px; }
+.volume-control input { width: 100%; min-width: 35px; accent-color: #774fdb; cursor: pointer; }
+.volume-control output { min-width: 32px; font-variant-numeric: tabular-nums; text-align: right; }
+
+.switch-section { margin-top: 28px; }
+.section-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 13px; }
+h2 { margin: 0; font-size: 22px; font-weight: 750; letter-spacing: -.025em; }
+.section-heading p, .lab-header p { margin: 0; color: var(--muted); font-size: 14px; }
+.switch-heading { justify-content: space-between; align-items: center; }
+.switch-heading-title, .switch-controls { display: flex; align-items: center; gap: 9px; }
+.switch-heading-title { flex-wrap: wrap; }
+.switch-search { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 0 9px; background: white; border: 1px solid var(--line); border-radius: 9px; color: var(--muted); }
+.switch-search:focus-within { border-color: #a688ef; }
+.switch-search input { width: min(26vw, 195px); min-height: 35px; min-width: 0; border: 0; outline: 0; background: transparent; color: #322842; font-size: 14px; }
+.switch-search input:focus-visible { outline: 0; }
+.carousel-button { width: 37px; padding: 0; }
+.switches { display: grid; grid-auto-flow: column; grid-auto-columns: clamp(230px, 26%, 300px); gap: 12px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #bfabd9 #efebf5; scroll-snap-type: inline mandatory; scroll-padding-inline: 4px; padding: 4px; margin-inline: -4px; }
+.switch-card { display: grid; grid-template-columns: 50px minmax(0, 1fr) 20px; gap: 10px; align-items: center; min-height: 104px; text-align: left; color: inherit; padding: 12px 11px; background: #fff; border: 1px solid var(--line); border-radius: 14px; scroll-snap-align: start; }
+.switch-card[hidden] { display: none; }
+.switch-empty { color: var(--muted); font-size: 14px; }
+.switches[hidden] { display: none; }
+.switch-card:hover { border-color: #bda9f1; }
+.switch-card[aria-pressed="true"] { border-color: #9a7be9; box-shadow: inset 0 0 0 1px #9a7be9; background: #fdfbff; }
+.switch-tile { width: 49px; height: 49px; display: grid; place-items: center; background: var(--tile); border-radius: 11px; }
+.switch-body { display: grid; place-items: center; position: relative; width: 34px; height: 34px; border: 1px solid var(--rim); border-radius: 7px; background: linear-gradient(145deg, #ffffff 15%, var(--tile) 100%); box-shadow: 0 2px 0 var(--rim), inset 0 0 0 2px #ffffffbf, 0 4px 7px #2c183019; transform: rotate(-12deg); }
+.switch-body::before { content: ""; position: absolute; inset: 5px; border-radius: 4px; background: var(--stem); box-shadow: inset 0 2px 1px #ffffff50, inset 0 -2px 1px #30173945; }
+.switch-body::after { content: ""; position: absolute; width: 12px; height: 12px; background: var(--core); clip-path: polygon(35% 0, 65% 0, 65% 35%, 100% 35%, 100% 65%, 65% 65%, 65% 100%, 35% 100%, 35% 65%, 0 65%, 0 35%, 35% 35%); }
+.switch-name, .switch-description { display: block; }
+.switch-name { font-size: 16px; font-weight: 750; line-height: 1.25; margin-bottom: 4px; }
+.switch-type { font-size: 13px; font-weight: 550; color: #665d76; white-space: nowrap; }
+.switch-description { font-size: 13px; color: #655b73; line-height: 1.4; }
+.switch-check { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: #744cd7; visibility: hidden; }
+.switch-check svg { width: 13px; height: 13px; stroke-width: 2.4; }
+.switch-card[aria-pressed="true"] .switch-check { visibility: visible; }
+
+.lab { margin-top: 24px; border: 1px solid var(--line); border-radius: 18px; padding: 20px 23px 15px; background: #fff; }
+.lab-header { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 15px; }
+.lab-header p { margin-top: 5px; }
+.lab-actions { display: flex; gap: 8px; }
+#record svg { color: #aa415b; }
+#record[aria-pressed="true"] { color: #942d48; background: #fff0f4; border-color: #efb6c3; }
+#record[aria-pressed="true"] svg { fill: currentColor; }
+.export-button:not(:disabled) { color: #5938b5; background: #f5efff; border-color: #e4d9fc; }
+.typing { display: flex; align-items: start; gap: 10px; background: #faf9fd; border: 1px solid #e9e5f0; border-radius: 10px; padding: 8px 11px; margin-bottom: 14px; }
+.typing:focus-within { border-color: #a688ef; box-shadow: 0 0 0 2px #ede5ff; }
+.typing textarea { border: 0; background: transparent; padding: 2px; outline: 0; width: 100%; min-width: 0; resize: vertical; min-height: 39px; color: inherit; font-size: 15px; line-height: 1.45; }
+.typing textarea:focus-visible { outline: none; }
+.typing textarea::placeholder { color: #6d657d; }
+.clear-button { padding: 3px 5px; border: 0; border-radius: 4px; background: transparent; color: #5a37bd; flex: 0 0 auto; font-size: 14px; }
+.clear-button:disabled { color: #6b637b; }
+
+.board-viewport {
+  overflow-x: auto;
+  border: 1px solid #e9e2f2;
+  border-radius: 13px;
+  background: radial-gradient(ellipse at 50% 24%, #fdfbff, #efebf7 85%);
+}
+.board-scene {
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  position: relative;
+  min-width: 560px;
+  min-height: 325px;
+  padding: 57px clamp(43px, 6vw, 74px) 69px;
+  perspective: 1300px;
+}
+.board-scene::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: min(80%, 820px);
+  height: 52%;
+  top: 30%;
+  border-radius: 23%;
+  background: #432766;
+  opacity: .28;
+  filter: blur(22px);
+  transform: translate(12px, 23px) skewX(-10deg) rotate(-5deg);
+}
+.board {
+  --unit-gap: 7px;
+  --unit-size: calc((100% + var(--unit-gap)) / 16);
+  --case-depth: 24px;
+  width: min(100%, 852px);
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 15px;
+  border: 1px solid #ac99c6;
+  background: linear-gradient(136deg, #eae1f7, #c9b8e4 68%, #e1d2f2);
+  box-shadow: inset 0 1px 0 #fff9, inset 0 0 0 4px #d8c9ea;
+  transform: rotateX(32deg) rotateY(-9deg) rotateZ(-5deg);
+}
+.board, .key-row, .key, .keycap { transform-style: preserve-3d; }
+.board::before, .board::after, .keycap::before, .keycap::after {
+  position: absolute;
+  content: "";
+  pointer-events: none;
+}
+.board::before {
+  z-index: -1;
+  inset: 100% 0 auto;
+  height: var(--case-depth);
+  transform: rotateX(-90deg);
+  transform-origin: top;
+  border-radius: 0 0 11px 12px;
+  background: linear-gradient(#b4a0ce, #9d89b8 30%, #8c76a9 33%, #a490bf 38%, #a490bf 78%, #79638f 100%);
+}
+.board::after {
+  z-index: -1;
+  inset: 0 auto 0 100%;
+  width: var(--case-depth);
+  transform: rotateY(90deg);
+  transform-origin: left;
+  border-radius: 0 11px 11px 0;
+  background: linear-gradient(90deg, #ad97ca, #8c76a9 37%, #927eaf 42%, #746088);
+}
+.key-row { display: flex; gap: var(--unit-gap); min-width: 0; }
+.key {
+  --cap-depth: 9px;
+  --cap-top: #fffdfd;
+  --cap-base: #f3edf7;
+  --cap-border: #d8cde7;
+  --cap-front: #a99aba;
+  --cap-side: #b9aacb;
+  width: calc(var(--units) * var(--unit-size) - var(--unit-gap));
+  flex: 0 0 auto;
+  height: clamp(34px, 3.6vw, 44px);
+  min-width: 0;
+  border: none;
+  border-radius: 6px;
+  background: #b09ac7;
+  box-shadow: 1px 2px 3px #71589750;
+  color: #372e48;
+  font-size: clamp(10px, 1.04vw, 14px);
+  font-weight: 700;
+  line-height: 1;
+  padding: 0;
+  touch-action: manipulation;
+  user-select: none;
+  position: relative;
+}
+.key.modifier {
+  --cap-top: #f4ebff;
+  --cap-base: #e6dbf7;
+  --cap-border: #cab8e6;
+  --cap-front: #987ebd;
+  --cap-side: #a48bc5;
+  color: #4a336f;
+}
+.key.accent {
+  --cap-top: #e8dbfd;
+  --cap-base: #d3bff6;
+  --cap-border: #bea6ea;
+  --cap-front: #8c70b7;
+  --cap-side: #9b7dc9;
+  color: #432776;
+}
+.keycap {
+  position: absolute;
+  inset: 0 1px 1px 0;
+  transform: translateZ(var(--cap-depth));
+  display: grid;
+  place-content: center;
+  padding: 0 2px;
+  border: 1px solid var(--cap-border);
+  border-radius: 6px;
+  background: linear-gradient(155deg, var(--cap-top), var(--cap-base));
+  box-shadow: inset 0 1px 0 #fffd, inset 0 -2px 2px #3d275013;
+  transition: transform 95ms ease-out;
+}
+.keycap::before {
+  inset: 100% 0 auto;
+  height: var(--cap-depth);
+  transform: rotateX(-90deg);
+  transform-origin: top;
+  border-radius: 0 0 3px 4px;
+  background: linear-gradient(var(--cap-base), var(--cap-front) 78%);
+}
+.keycap::after {
+  inset: 0 auto 0 100%;
+  width: var(--cap-depth);
+  transform: rotateY(90deg);
+  transform-origin: left;
+  border-radius: 0 4px 3px 0;
+  background: linear-gradient(90deg, var(--cap-base), var(--cap-side) 67%);
+}
+.key.space .keycap {
+  font-size: 0;
+  background-image: linear-gradient(#9e87bc, #9e87bc), linear-gradient(155deg, var(--cap-top), var(--cap-base));
+  background-position: 50% 64%, center;
+  background-repeat: no-repeat;
+  background-size: 24px 2px, 100% 100%;
+}
+.key:hover .keycap { border-color: #a488d6; }
+.key.pressed, .key:active {
+  --cap-depth: 4px;
+  --cap-top: #d9c6fc;
+  --cap-base: #bea2ef;
+  --cap-front: #8666b8;
+  --cap-side: #9d7dce;
+  color: #311f51;
+}
+.key.pressed .keycap, .key:active .keycap { transition-duration: 40ms; }
+.key:focus-visible { z-index: 1; outline-offset: 0; }
+.key:focus-visible .keycap { outline: 2px solid #704bc0; }
+.key-gap { flex: 0 0 calc(var(--units) * var(--unit-size) - var(--unit-gap)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .keycap, .key.pressed .keycap, .key:active .keycap { transition: none; }
+}
+
+.lab-footer { display: flex; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; padding-top: 9px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+#lab-status { color: #5a38b8; }
+
+@media (max-width: 850px) {
+  .header-inner, .page { width: calc(100% - 40px); }
+  .hero { gap: 20px; padding: 23px; }
+  .switch-card { grid-template-columns: 47px minmax(0, 1fr) 17px; padding: 12px 10px; gap: 8px; }
+  .switch-tile { width: 45px; height: 45px; }
+  .switch-body { width: 30px; height: 30px; }
+  .switch-check { width: 17px; height: 17px; }
+}
+@media (max-width: 650px) {
+  .header-inner, .page { width: calc(100% - 28px); }
+  .header-inner { height: 61px; }
+  .brand-label { display: none; }
+  .page { padding-block: 17px 24px; }
+  .hero { grid-template-columns: 1fr; padding: 19px 15px 15px; }
+  .intro h1 { font-size: clamp(27px, 8vw, 42px); }
+  .desktop-break { display: none; }
+  .switch-section { margin-top: 21px; }
+  .switch-heading { align-items: flex-start; flex-direction: column; }
+  .switch-controls { width: 100%; }
+  .switch-search { flex: 1; }
+  .switch-search input { width: 100%; }
+  .switches { grid-auto-columns: min(82%, 278px); }
+  .lab { margin-top: 17px; padding: 14px 12px; }
+  .lab-header { align-items: flex-start; flex-direction: column; }
+  .board-scene { min-height: 302px; padding: 33px 35px 45px; }
+}
+</style>
+  <script type="module">
+window.keyworldCatalog = [
+  {
+    "id": "red",
+    "name": "红轴",
+    "model": "CHERRY MX Red",
+    "type": "线性轴",
+    "edition": "ABS 键帽",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#e5758d",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "brown",
+    "name": "茶轴",
+    "model": "CHERRY MX Brown",
+    "type": "段落轴",
+    "edition": "ABS 键帽",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#f7eadd",
+      "#dcb89b",
+      "#bc835f",
+      "#72503b"
+    ]
+  },
+  {
+    "id": "blue",
+    "name": "青轴",
+    "model": "CHERRY MX Blue",
+    "type": "有声段落轴",
+    "edition": "ABS 键帽",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#e0edfd",
+      "#a6c7ec",
+      "#769fdf",
+      "#3c60a3"
+    ]
+  },
+  {
+    "id": "mx-black",
+    "name": "黑轴",
+    "model": "CHERRY MX Black",
+    "type": "线性轴",
+    "edition": "ABS 键帽",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#e8e7ed",
+      "#bdb8c9",
+      "#827991",
+      "#473f59"
+    ]
+  },
+  {
+    "id": "mx-black-pbt",
+    "name": "黑轴",
+    "model": "CHERRY MX Black",
+    "type": "线性轴",
+    "edition": "PBT 键帽",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#e8e7ed",
+      "#bdb8c9",
+      "#827991",
+      "#473f59"
+    ]
+  },
+  {
+    "id": "mx-brown-pbt",
+    "name": "茶轴",
+    "model": "CHERRY MX Brown",
+    "type": "段落轴",
+    "edition": "PBT 键帽",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#f7eadd",
+      "#dcb89b",
+      "#bc835f",
+      "#72503b"
+    ]
+  },
+  {
+    "id": "mx-blue-pbt",
+    "name": "青轴",
+    "model": "CHERRY MX Blue",
+    "type": "有声段落轴",
+    "edition": "PBT 键帽",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#e0edfd",
+      "#a6c7ec",
+      "#769fdf",
+      "#3c60a3"
+    ]
+  },
+  {
+    "id": "everglide-crystal-purple",
+    "name": "Everglide Crystal Purple",
+    "model": "Everglide Crystal Purple",
+    "type": "段落轴",
+    "edition": "逐键录音",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#f7eadd",
+      "#dcb89b",
+      "#bc835f",
+      "#72503b"
+    ]
+  },
+  {
+    "id": "everglide-oreo",
+    "name": "Everglide Oreo",
+    "model": "Everglide Oreo",
+    "type": "段落轴",
+    "edition": "逐键录音",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#f7eadd",
+      "#dcb89b",
+      "#bc835f",
+      "#72503b"
+    ]
+  },
+  {
+    "id": "topre-purple-hybrid",
+    "name": "Topre Purple Hybrid",
+    "model": "Topre Purple Hybrid",
+    "type": "静电容",
+    "edition": "PBT 键帽",
+    "source": "Mechvibes",
+    "paired": true,
+    "colors": [
+      "#eee5ff",
+      "#ccb1f4",
+      "#9a75d1",
+      "#604195"
+    ]
+  },
+  {
+    "id": "gateron-ink-black",
+    "name": "Gateron Black Ink",
+    "model": "Gateron Black Ink",
+    "type": "线性轴",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#e8e7ed",
+      "#bdb8c9",
+      "#827991",
+      "#473f59"
+    ]
+  },
+  {
+    "id": "gateron-ink-red",
+    "name": "Gateron Red Ink",
+    "model": "Gateron Red Ink",
+    "type": "线性轴",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#e5758d",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "novelkeys-cream",
+    "name": "NovelKeys Cream",
+    "model": "NovelKeys Cream",
+    "type": "线性轴",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#e5758d",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "alpaca",
+    "name": "Alpaca",
+    "model": "Alpaca",
+    "type": "线性轴",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#e5758d",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "holy-panda",
+    "name": "Holy Panda",
+    "model": "Holy Panda",
+    "type": "段落轴",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#f7eadd",
+      "#dcb89b",
+      "#bc835f",
+      "#72503b"
+    ]
+  },
+  {
+    "id": "turquoise-tealios",
+    "name": "Turquoise Tealios",
+    "model": "Turquoise Tealios",
+    "type": "线性轴",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#e5758d",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "kailh-box-navy",
+    "name": "Kailh BOX Navy",
+    "model": "Kailh BOX Navy",
+    "type": "有声段落轴",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#e0edfd",
+      "#a6c7ec",
+      "#769fdf",
+      "#3c60a3"
+    ]
+  },
+  {
+    "id": "skcm-blue-alps",
+    "name": "Alps SKCM Blue",
+    "model": "Alps SKCM Blue",
+    "type": "有声段落轴",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#e0edfd",
+      "#a6c7ec",
+      "#769fdf",
+      "#3c60a3"
+    ]
+  },
+  {
+    "id": "buckling-spring",
+    "name": "Buckling Spring",
+    "model": "Buckling Spring",
+    "type": "有声段落轴",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#e0edfd",
+      "#a6c7ec",
+      "#769fdf",
+      "#3c60a3"
+    ]
+  },
+  {
+    "id": "topre",
+    "name": "Topre",
+    "model": "Topre",
+    "type": "静电容",
+    "edition": "分键位录音",
+    "source": "KBSim",
+    "paired": true,
+    "colors": [
+      "#eee5ff",
+      "#ccb1f4",
+      "#9a75d1",
+      "#604195"
+    ]
+  },
+  {
+    "id": "leobog-reaper",
+    "name": "LEOBOG Reaper",
+    "model": "LEOBOG Reaper",
+    "type": "线性轴",
+    "edition": "Hi75",
+    "source": "Josh Comeau / Dimitri Bouriez",
+    "paired": true,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#e5758d",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "akko-flash-magnetic",
+    "name": "Akko Flash Magnetic",
+    "model": "Akko Flash Magnetic",
+    "type": "磁轴",
+    "edition": "Verve68 HE · Cherry 高度键帽",
+    "source": "a1. ☆ / Mechvibes",
+    "paired": true,
+    "colors": [
+      "#e1efff",
+      "#9cc4f0",
+      "#688bd1",
+      "#355da0"
+    ]
+  },
+  {
+    "id": "chocv1-ambient-twilight",
+    "name": "Kailh Choc v1 Ambients Twilight",
+    "model": "Kailh Choc v1 Ambients Twilight",
+    "type": "静音线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e2f4ef",
+      "#a9d3c5",
+      "#9caf7e",
+      "#387964"
+    ]
+  },
+  {
+    "id": "chocv1-nocturnal",
+    "name": "Kailh Choc v1 Ambients Nocturnal",
+    "model": "Kailh Choc v1 Ambients Nocturnal",
+    "type": "静音线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e2f4ef",
+      "#a9d3c5",
+      "#3a3f5c",
+      "#387964"
+    ]
+  },
+  {
+    "id": "chocv1-sunset",
+    "name": "Kailh Choc v1 Sunset",
+    "model": "Kailh Choc v1 Sunset",
+    "type": "段落轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#f7eadd",
+      "#dcb89b",
+      "#ff5f1f",
+      "#72503b"
+    ]
+  },
+  {
+    "id": "chocv2-autumn",
+    "name": "Kailh Choc v2 Autumn",
+    "model": "Kailh Choc v2 Autumn",
+    "type": "有声段落轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e0edfd",
+      "#a6c7ec",
+      "#f57c00",
+      "#3c60a3"
+    ]
+  },
+  {
+    "id": "chocv2-black-cloud",
+    "name": "Kailh Choc v2 Black Cloud",
+    "model": "Kailh Choc v2 Black Cloud",
+    "type": "段落轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#f7eadd",
+      "#dcb89b",
+      "#4a4f5a",
+      "#72503b"
+    ]
+  },
+  {
+    "id": "chocv2-blue",
+    "name": "Kailh Choc v2 Blue",
+    "model": "Kailh Choc v2 Blue",
+    "type": "有声段落轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e0edfd",
+      "#a6c7ec",
+      "#3d8be8",
+      "#3c60a3"
+    ]
+  },
+  {
+    "id": "chocv2-brown",
+    "name": "Kailh Choc v2 Brown",
+    "model": "Kailh Choc v2 Brown",
+    "type": "段落轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#f7eadd",
+      "#dcb89b",
+      "#a05a2c",
+      "#72503b"
+    ]
+  },
+  {
+    "id": "chocv2-deep-sea-island",
+    "name": "Kailh Choc v2 Deep Sea Island",
+    "model": "Kailh Choc v2 Deep Sea Island",
+    "type": "静音线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e2f4ef",
+      "#a9d3c5",
+      "#ec79b0",
+      "#387964"
+    ]
+  },
+  {
+    "id": "chocv2-deep-sea-islet",
+    "name": "Kailh Choc v2 Deep Sea Islet",
+    "model": "Kailh Choc v2 Deep Sea Islet",
+    "type": "静音线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e2f4ef",
+      "#a9d3c5",
+      "#93c5d0",
+      "#387964"
+    ]
+  },
+  {
+    "id": "chocv2-deep-sea-whale",
+    "name": "Kailh Choc v2 Deep Sea Whale",
+    "model": "Kailh Choc v2 Deep Sea Whale",
+    "type": "静音段落轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e2f4ef",
+      "#a9d3c5",
+      "#8b4a2a",
+      "#387964"
+    ]
+  },
+  {
+    "id": "chocv2-hide-mountain",
+    "name": "Kailh Choc v2 Hide Mountain",
+    "model": "Kailh Choc v2 Hide Mountain",
+    "type": "有声段落轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e0edfd",
+      "#a6c7ec",
+      "#6a7280",
+      "#3c60a3"
+    ]
+  },
+  {
+    "id": "chocv2-ice-cream",
+    "name": "Kailh Choc v2 Ice Cream",
+    "model": "Kailh Choc v2 Ice Cream",
+    "type": "线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#d8c2a0",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "chocv2-purple-swallowtail",
+    "name": "Kailh Choc v2 Purple Swallowtail",
+    "model": "Kailh Choc v2 Purple Swallowtail",
+    "type": "静音线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e2f4ef",
+      "#a9d3c5",
+      "#9472d8",
+      "#387964"
+    ]
+  },
+  {
+    "id": "chocv2-red",
+    "name": "Kailh Choc v2 Red",
+    "model": "Kailh Choc v2 Red",
+    "type": "线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#c0392b",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "chocv2-saker",
+    "name": "Kailh Choc v2 Saker Ultra-Short Travel",
+    "model": "Kailh Choc v2 Saker Ultra-Short Travel",
+    "type": "线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#f4a8d4",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "chocv2-spring",
+    "name": "Kailh Choc v2 Spring",
+    "model": "Kailh Choc v2 Spring",
+    "type": "线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#c8dca0",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "chocv2-summer",
+    "name": "Kailh Choc v2 Summer",
+    "model": "Kailh Choc v2 Summer",
+    "type": "有声段落轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#e0edfd",
+      "#a6c7ec",
+      "#5fbfa0",
+      "#3c60a3"
+    ]
+  },
+  {
+    "id": "chocv2-white-rain",
+    "name": "Kailh Choc v2 White Rain",
+    "model": "Kailh Choc v2 White Rain",
+    "type": "线性轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#fbe7ed",
+      "#e9a2b1",
+      "#b4c4d4",
+      "#a13656"
+    ]
+  },
+  {
+    "id": "chocv2-winter",
+    "name": "Kailh Choc v2 Winter",
+    "model": "Kailh Choc v2 Winter",
+    "type": "段落轴",
+    "edition": "低矮轴 · 轴体测试板",
+    "source": "MWLabs",
+    "paired": false,
+    "colors": [
+      "#f7eadd",
+      "#dcb89b",
+      "#7fc3e0",
+      "#72503b"
+    ]
+  }
+]
+;
+const SAMPLE_RATE = 44100;
+
+const bridge = window.webkit?.messageHandlers?.keyworld;
+const outstandingPacks = new Map();
+
+if (bridge) {
+  window.keyworldSupplySoundPack = (name, wav, marks) => {
+    const pending = outstandingPacks.get(name);
+    if (!pending) return;
+    outstandingPacks.delete(name);
+    clearTimeout(pending.timeout);
+    if (!wav) {
+      pending.reject(new Error('Local recording unavailable'));
+      return;
+    }
+    try {
+      const bytes = Uint8Array.from(atob(wav), (byte) => byte.charCodeAt(0));
+      pending.resolve([bytes.buffer, JSON.parse(marks)]);
+    } catch (error) {
+      pending.reject(error);
+    }
+  };
+}
+
+async function loadCatalog() {
+  const catalog = window.keyworldCatalog ?? await loadAsset('catalog', 'json');
+  return Object.fromEntries(catalog.map((profile) => [profile.id, profile]));
+}
+
+async function loadAsset(name, extension) {
+  const response = await fetch(new URL('./sounds/' + name + '.' + extension, import.meta.url));
+  if (!response.ok) throw new Error('Unable to load ' + name + '.' + extension);
+  return extension === 'wav' ? response.arrayBuffer() : response.json();
+}
+
+function loadLocalPack(name) {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      outstandingPacks.delete(name);
+      reject(new Error('Local recording request timed out'));
+    }, 12000);
+    outstandingPacks.set(name, { resolve, reject, timeout });
+    bridge.postMessage({ soundBank: name });
+  });
+}
+
+let decoder;
+
+async function loadSoundPack(name) {
+  const [audio, marks] = await (bridge ? loadLocalPack(name) : Promise.all([
+    loadAsset(name, 'wav'),
+    loadAsset(name, 'json'),
+  ]));
+  const Context = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  decoder ??= new Context(1, 1, SAMPLE_RATE);
+  const buffer = await decoder.decodeAudioData(audio);
+  return { buffer, marks };
+}
+
+function getKeySound(pack, code, released) {
+  const range = (pack.marks[code] ?? pack.marks.KeyF)[Number(released)];
+  if (!range) return null;
+  const [start, length] = range;
+  return {
+    start,
+    length,
+    sample: pack.buffer.getChannelData(0).subarray(start, start + length),
+  };
+}
+
+function encodeWave(hits) {
+  const length = hits.reduce((max, hit) => Math.max(max, hit.offset + hit.sample.length), 0);
+  const mix = new Float32Array(length);
+
+  for (const { sample, offset, gain } of hits) {
+    for (let index = 0; index < sample.length; index++) {
+      mix[offset + index] += sample[index] * gain;
+    }
+  }
+
+  const file = new ArrayBuffer(44 + mix.length * 2);
+  const view = new DataView(file);
+  const label = (offset, value) => {
+    for (let index = 0; index < value.length; index++) {
+      view.setUint8(offset + index, value.charCodeAt(index));
+    }
+  };
+  label(0, 'RIFF');
+  view.setUint32(4, file.byteLength - 8, true);
+  label(8, 'WAVE');
+  label(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, SAMPLE_RATE, true);
+  view.setUint32(28, SAMPLE_RATE * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  label(36, 'data');
+  view.setUint32(40, mix.length * 2, true);
+
+  for (let index = 0; index < mix.length; index++) {
+    const value = Math.max(-1, Math.min(1, mix[index]));
+    view.setInt16(44 + index * 2, value * (value < 0 ? 32768 : 32767), true);
+  }
+
+  return new Blob([file], { type: 'audio/wav' });
+}
+
+
+const $ = (id) => document.getElementById(id);
+const profiles = await loadCatalog().catch(() => ({}));
+const app = {
+  selected: 'red', muted: false, context: null, master: null,
+  recording: null, take: null, previewTimers: [], waveform: null,
+};
+const textArea = $('typing');
+const status = $('lab-status');
+const switches = $('switches');
+const switchCards = new Map();
+const switchQuery = $('switch-query');
+const scrollMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const board = $('board');
+const canvas = $('waveform');
+const brush = canvas.getContext('2d');
+const keyboardKeys = new Map();
+const physicalKeys = new Map();
+const virtualKeys = new Map();
+const soundPacks = new Map();
+const recordLimitSeconds = 60;
+
+const rows = [
+  [['Backquote', '`'], ...'1234567890'.split('').map((value) => ['Digit' + value, value]), ['Minus', '-'], ['Equal', '='], ['Backspace', '⌫', 2, 'modifier'], ['Delete', 'Del', 1, 'modifier']],
+  [['Tab', 'Tab', 1.5, 'modifier'], ...letters('QWERTYUIOP'), ['BracketLeft', '['], ['BracketRight', ']'], ['Backslash', '\\', 1.5], ['PageUp', 'PgUp', 1, 'modifier']],
+  [['CapsLock', 'Caps', 1.75, 'modifier'], ...letters('ASDFGHJKL'), ['Semicolon', ';'], ['Quote', "'"], ['Enter', 'Enter', 2.25, 'accent'], ['PageDown', 'PgDn', 1, 'modifier']],
+  [['ShiftLeft', 'Shift', 2.25, 'modifier'], ...letters('ZXCVBNM'), ['Comma', ','], ['Period', '.'], ['Slash', '/'], ['ShiftRight', 'Shift', 1.75, 'modifier'], ['ArrowUp', '↑', 1, 'accent'], ['End', 'End', 1, 'modifier']],
+  [['ControlLeft', 'Ctrl', 1.25, 'modifier'], ['AltLeft', 'Alt', 1.25, 'modifier'], ['MetaLeft', '⌘', 1.25, 'modifier'], ['Space', '空格', 6.25, 'space'], ['MetaRight', '⌘', 1.25, 'modifier'], ['AltRight', 'Alt', 1.25, 'modifier'], ['', '', 0.5], ['ArrowLeft', '←', 1, 'accent'], ['ArrowDown', '↓', 1, 'accent'], ['ArrowRight', '→', 1, 'accent']],
+];
+
+function letters(value) {
+  return [...value].map((letter) => ['Key' + letter, letter]);
+}
+
+function icon(name) {
+  return '<svg aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+}
+
+function selectSwitch(name) {
+  stopPreview();
+  app.selected = name;
+  const profile = profiles[name];
+  document.documentElement.style.setProperty('--selected-color', profile.colors[2]);
+  $('monitor-state').textContent = profile.model;
+  $('monitor-state').title = profile.model + ' · ' + profile.edition;
+  $('recording-source').textContent = profile.source + ' 实录 · ' + profile.edition
+    + (profile.paired ? ' · 按下与回弹' : ' · 整次敲击采样');
+  switches.querySelectorAll('button').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.switch === name));
+  });
+  if (!soundPacks.has(name)) preloadSoundPack(name);
+  updateSoundControls();
+}
+
+function preloadSoundPack(name) {
+  const entry = { bank: null, failed: false };
+  soundPacks.set(name, entry);
+  loadSoundPack(name).then((bank) => {
+    entry.bank = bank;
+  }).catch(() => {
+    entry.failed = true;
+  }).finally(() => {
+    if (name === app.selected) updateSoundControls();
+  });
+}
+
+function updateSoundControls() {
+  const { bank, failed } = soundPacks.get(app.selected);
+  $('preview').disabled = !bank && !failed;
+  $('preview').querySelector('span').textContent = bank ? '试听' : failed ? '重载录音' : '录音加载中';
+  $('record').disabled = !bank && !app.recording;
+  clearTimeout(waveformTimer);
+  if (bank) showWave(getKeySound(bank, 'KeyF', false).sample, true);
+  else if (brush) brush.clearRect(0, 0, canvas.width, canvas.height);
+  if (!bank) app.waveform = null;
+}
+
+function visibleCards() {
+  return Array.from(switchCards.values()).filter((card) => !card.hidden);
+}
+
+function updateCarouselButtons() {
+  $('switch-prev').disabled = switches.scrollLeft <= 1;
+  $('switch-next').disabled = switches.scrollLeft + switches.clientWidth >= switches.scrollWidth - 2;
+}
+
+function applySwitchQuery() {
+  const terms = switchQuery.value.trim().toLowerCase().split(/\s+/);
+  for (const [name, button] of switchCards) {
+    const { model, name: label, type, edition } = profiles[name];
+    const text = [model, label, type, edition].join(' ').toLowerCase();
+    button.hidden = !terms.every((term) => text.includes(term));
+  }
+  const count = visibleCards().length;
+  $('switch-count').textContent = count === switchCards.size ? count + ' 套实录'
+    : count + ' / ' + switchCards.size + ' 套实录';
+  switches.hidden = count === 0;
+  $('switch-empty').hidden = count !== 0;
+  switches.scrollLeft = 0;
+  updateCarouselButtons();
+}
+
+function moveCarousel(direction) {
+  const cards = visibleCards();
+  if (!cards.length) return;
+  const step = cards[1] ? cards[1].offsetLeft - cards[0].offsetLeft : cards[0].offsetWidth;
+  const pageSize = Math.max(1, Math.floor(switches.clientWidth / step));
+  switches.scrollBy({ left: direction * step * pageSize, behavior: scrollMotion.matches ? 'instant' : 'smooth' });
+}
+
+for (const [name, profile] of Object.entries(profiles)) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'switch-card';
+  button.dataset.switch = name;
+  profile.colors.forEach((color, index) => {
+    button.style.setProperty(['--tile', '--rim', '--stem', '--core'][index], color);
+  });
+  button.innerHTML = '<span class="switch-tile" aria-hidden="true"><span class="switch-body"></span></span>'
+    + '<span><span class="switch-name"></span><span class="switch-description"></span>'
+    + '<span class="switch-type"></span></span><span class="switch-check">' + icon('check') + '</span>';
+  button.querySelector('.switch-name').textContent = profile.name;
+  button.querySelector('.switch-description').textContent = profile.model === profile.name
+    ? profile.edition : profile.model + ' · ' + profile.edition;
+  button.querySelector('.switch-type').textContent = profile.type;
+  button.addEventListener('click', (event) => {
+    selectSwitch(name);
+    if (event.detail && window.matchMedia('(pointer: fine)').matches) {
+      textArea.focus({ preventScroll: true });
+    }
+  });
+  switchCards.set(name, button);
+  switches.append(button);
+}
+
+switchQuery.addEventListener('input', applySwitchQuery);
+switches.addEventListener('scroll', updateCarouselButtons, { passive: true });
+$('switch-prev').addEventListener('click', () => moveCarousel(-1));
+$('switch-next').addEventListener('click', () => moveCarousel(1));
+new ResizeObserver(updateCarouselButtons).observe(switches);
+applySwitchQuery();
+
+for (const row of rows) {
+  const rowElement = document.createElement('div');
+  rowElement.className = 'key-row';
+
+  for (const [code, label, width = 1, style = ''] of row) {
+    const key = document.createElement(code ? 'button' : 'span');
+    key.style.setProperty('--units', width);
+    key.className = code ? 'key ' + style : 'key-gap';
+
+    if (code) {
+      key.type = 'button';
+      const cap = document.createElement('span');
+      cap.className = 'keycap';
+      cap.textContent = label;
+      key.append(cap);
+      keyboardKeys.set(code, key);
+      key.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0 || virtualKeys.has(code)) return;
+        event.preventDefault();
+        key.setPointerCapture(event.pointerId);
+        virtualKeys.set(code, { profile: press(code), pointerId: event.pointerId });
+      });
+
+      key.addEventListener('pointerup', (event) => {
+        if (!releaseVirtual(code, event.pointerId)) return;
+        const target = document.elementFromPoint(event.clientX, event.clientY);
+        if (target?.closest('.key') === key) {
+          applyVirtualKey(code, label);
+        }
+      });
+      key.addEventListener('lostpointercapture', (event) => releaseVirtual(code, event.pointerId));
+      key.addEventListener('pointercancel', (event) => releaseVirtual(code, event.pointerId));
+      key.addEventListener('click', (event) => {
+        if (event.detail !== 0) return;
+        const profile = press(code);
+        setTimeout(() => release(code, profile), 68);
+        applyVirtualKey(code, label);
+      });
+    }
+
+    rowElement.append(key);
+  }
+
+  board.append(rowElement);
+}
+
+function applyVirtualKey(code, label) {
+  const { selectionStart: start, selectionEnd: end, value } = textArea;
+  if (code === 'Backspace' || code === 'Delete') {
+    // Move by code point so virtual deletion leaves emoji surrogate pairs intact.
+    const previous = Array.from(value.slice(0, start)).pop()?.length ?? 0;
+    const next = Array.from(value.slice(end, end + 2))[0]?.length ?? 0;
+    const left = start === end && code === 'Backspace' ? start - previous : start;
+    const right = start === end && code === 'Delete' ? end + next : end;
+    textArea.setRangeText('', left, right, 'end');
+  } else if (code === 'ArrowLeft' || code === 'ArrowRight') {
+    const position = code === 'ArrowLeft' ? Math.max(0, start - Number(start === end))
+      : Math.min(value.length, end + Number(start === end));
+    textArea.setSelectionRange(position, position);
+  } else {
+    const content = { Space: ' ', Enter: '\n', Tab: '\t' }[code]
+      ?? (label.length === 1 && !code.startsWith('Arrow') && !code.startsWith('Meta') ? label.toLowerCase() : '');
+    if (!content) return;
+    textArea.setRangeText(content, start, end, 'end');
+  }
+  // Leave touch users on the virtual keyboard without opening the operating-system keyboard.
+  updateClearButton();
+}
+
+function updateClearButton() {
+  $('clear').disabled = !textArea.value;
+}
+
+function soundContext() {
+  if (!app.context) {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) throw new Error('Web Audio unavailable');
+    app.context = new Context();
+    app.master = app.context.createGain();
+    app.master.connect(app.context.destination);
+    updateMaster();
+  }
+  if (app.context.state !== 'running') {
+    app.context.resume().catch(() => {
+      status.textContent = '音频暂时无法播放，请点击「试听」重试。';
+    });
+  }
+  return app.context;
+}
+
+function volume() {
+  return Number($('volume').value) / 100;
+}
+
+function updateMaster() {
+  if (app.master) {
+    app.master.gain.setTargetAtTime(app.muted ? 0 : volume(), app.context.currentTime, 0.008);
+  }
+}
+
+function setMuted(muted) {
+  app.muted = muted;
+  const button = $('sound-toggle');
+  button.setAttribute('aria-pressed', String(muted));
+  button.setAttribute('aria-label', muted ? '取消静音' : '静音');
+  button.innerHTML = icon(muted ? 'muted' : 'volume') + '<span>' + (muted ? '已静音' : '声音开启') + '</span>';
+  updateMaster();
+}
+
+function trigger(name, code, released, capture = true) {
+  const bank = soundPacks.get(name)?.bank;
+  if (!bank) return;
+  const clip = getKeySound(bank, code, released);
+  if (!clip) return;
+  const { sample, start, length } = clip;
+  if (capture && app.recording) {
+    const offset = Math.floor((performance.now() - app.recording.started) * SAMPLE_RATE / 1000);
+    if (offset < recordLimitSeconds * SAMPLE_RATE) {
+      app.recording.hits.push({ sample, offset, gain: volume() });
+    }
+  }
+
+  if (app.muted) return;
+
+  if (desktop) {
+    desktop.postMessage({ sample: { profile: name, code, released } });
+    if (name === app.selected) showWave(sample, volume() === 0);
+    return;
+  }
+
+  try {
+    const context = soundContext();
+    const source = context.createBufferSource();
+    source.buffer = bank.buffer;
+    source.connect(app.master);
+    source.onended = () => source.disconnect();
+    source.start(context.currentTime, start / SAMPLE_RATE, length / SAMPLE_RATE);
+    if (name === app.selected) showWave(sample, volume() === 0);
+  } catch {
+    status.textContent = '当前浏览器无法播放音频，仍可录制并导出 WAV。';
+  }
+}
+
+function press(code) {
+  const profile = app.selected;
+  keyboardKeys.get(code)?.classList.add('pressed');
+  trigger(profile, code, false);
+  return profile;
+}
+
+function release(code, profile) {
+  if (!physicalKeys.has(code) && !virtualKeys.has(code)) {
+    keyboardKeys.get(code)?.classList.remove('pressed');
+  }
+  trigger(profile, code, true);
+}
+
+function releaseVirtual(code, pointerId) {
+  const active = virtualKeys.get(code);
+  if (!active || active.pointerId !== pointerId) return false;
+  virtualKeys.delete(code);
+  release(code, active.profile);
+  return true;
+}
+
+document.addEventListener('keydown', (event) => {
+  const { code, target } = event;
+  if (target === switchQuery) return;
+  const printableKey = code && code !== 'Unidentified' && event.key.length === 1;
+  if ((!keyboardKeys.has(code) && !printableKey) || event.repeat || physicalKeys.has(code) || event.defaultPrevented) return;
+  if ((event.metaKey && event.key !== 'Meta') || (event.ctrlKey && event.key !== 'Control')) return;
+  if (code === 'Tab' && target !== textArea) return;
+  if (target instanceof Element && target.closest('button, a, input')
+    && ['Space', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) return;
+  physicalKeys.set(code, press(code));
+});
+
+document.addEventListener('keyup', (event) => {
+  const profile = physicalKeys.get(event.code);
+  if (!profile) return;
+  physicalKeys.delete(event.code);
+  release(event.code, profile);
+});
+
+function releaseHeldKeys() {
+  for (const [code, profile] of physicalKeys) {
+    physicalKeys.delete(code);
+    release(code, profile);
+  }
+  for (const [code, active] of virtualKeys) releaseVirtual(code, active.pointerId);
+}
+
+window.addEventListener('blur', releaseHeldKeys);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    releaseHeldKeys();
+    if (app.recording) stopRecording();
+  }
+});
+
+$('volume').addEventListener('input', () => {
+  $('volume-value').textContent = $('volume').value + '%';
+  updateMaster();
+});
+$('sound-toggle').addEventListener('click', () => setMuted(!app.muted));
+
+const desktop = window.webkit?.messageHandlers?.keyworld;
+function sendDesktopAudioSettings() {
+  desktop?.postMessage({ profile: app.selected, muted: app.muted, volume: volume() });
+}
+if (desktop) {
+  $('desktop-audio').hidden = false;
+  $('desktop-audio-toggle').addEventListener('click', () => desktop.postMessage({ toggle: true }));
+  switches.addEventListener('click', sendDesktopAudioSettings);
+  $('volume').addEventListener('input', sendDesktopAudioSettings);
+  $('sound-toggle').addEventListener('click', sendDesktopAudioSettings);
+  window.keyworldDesktopSetState = ({ profile, muted, volume: level, backgroundActive, permissionNeeded }) => {
+    if (profiles[profile] && profile !== app.selected) {
+      selectSwitch(profile);
+      const card = switchCards.get(profile);
+      if (!card.hidden) {
+        const left = card.getBoundingClientRect().left - switches.getBoundingClientRect().left;
+        if (left < 0 || left + card.offsetWidth > switches.clientWidth) switches.scrollLeft += left;
+      }
+    }
+    $('volume').value = Math.round(level * 100);
+    $('volume-value').textContent = $('volume').value + '%';
+    setMuted(muted);
+    $('desktop-audio-status').textContent = backgroundActive
+      ? '后台音效已开启'
+      : permissionNeeded ? '请在系统设置里重新允许 Keyworld 的输入监控' : '后台音效未开启';
+    $('desktop-audio-toggle').textContent = backgroundActive ? '关闭后台音效'
+      : permissionNeeded ? '重新授权输入监控' : '开启后台音效';
+  };
+}
+
+function stopPreview() {
+  for (const timer of app.previewTimers) clearTimeout(timer);
+  app.previewTimers = [];
+  $('preview').querySelector('span').textContent = '试听';
+}
+
+$('preview').addEventListener('click', () => {
+  if (app.previewTimers.length) return;
+  const profile = app.selected;
+  if (!soundPacks.get(profile)?.bank) {
+    preloadSoundPack(profile);
+    updateSoundControls();
+    return;
+  }
+  if (app.muted) setMuted(false);
+  sendDesktopAudioSettings();
+  const button = $('preview');
+  button.querySelector('span').textContent = '播放中';
+  const sequence = ['KeyF', 'KeyJ', 'KeyK', 'Space', 'Enter'];
+  for (const [index, key] of sequence.entries()) {
+    const delay = [0, 105, 173, 283, 465][index];
+    // Start the first hit in the click gesture to unlock Web Audio on mobile.
+    const hit = () => trigger(profile, key, false, false);
+    if (delay) app.previewTimers.push(setTimeout(hit, delay));
+    else hit();
+    app.previewTimers.push(setTimeout(() => trigger(profile, key, true, false), delay + 52));
+  }
+  app.previewTimers.push(setTimeout(stopPreview, 650));
+});
+
+textArea.addEventListener('input', updateClearButton);
+$('clear').addEventListener('click', () => {
+  textArea.value = '';
+  updateClearButton();
+  textArea.focus();
+});
+
+function updateRecordButton(active) {
+  const button = $('record');
+  button.setAttribute('aria-pressed', String(active));
+  button.innerHTML = icon(active ? 'stop' : 'record') + '<span>' + (active ? '停止录制' : '录制') + '</span>';
+  button.disabled = !active && !soundPacks.get(app.selected)?.bank;
+  $('export').disabled = active || !app.take?.length;
+}
+
+function stopRecording() {
+  clearTimeout(app.recording.timer);
+  app.take = app.recording.hits;
+  app.recording = null;
+  updateRecordButton(false);
+  status.textContent = app.take.length ? '录制完成，可以导出 WAV。' : '没有录到按键声，请录制后试打。';
+}
+
+$('record').addEventListener('click', () => {
+  if (app.recording) {
+    stopRecording();
+    return;
+  }
+  app.recording = {
+    started: performance.now(),
+    hits: [],
+    timer: setTimeout(stopRecording, recordLimitSeconds * 1000),
+  };
+  updateRecordButton(true);
+  status.textContent = '录制中（最长 60 秒）';
+  if (window.matchMedia('(pointer: fine)').matches) textArea.focus({ preventScroll: true });
+});
+
+$('export').addEventListener('click', () => {
+  if (!app.take?.length || app.recording) return;
+  const url = URL.createObjectURL(encodeWave(app.take));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'keyworld.wav';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+let waveformTimer;
+function showWave(sample, quiet = false) {
+  clearTimeout(waveformTimer);
+  app.waveform = { sample, quiet };
+  drawWave();
+  if (!quiet) {
+    waveformTimer = setTimeout(() => {
+      app.waveform.quiet = true;
+      drawWave();
+    }, 235);
+  }
+}
+
+function drawWave() {
+  if (!brush || !app.waveform) return;
+  const { width, height } = canvas.getBoundingClientRect();
+  if (!width || !height) return;
+  const scale = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  brush.setTransform(scale, 0, 0, scale, 0, 0);
+  const { sample, quiet } = app.waveform;
+  brush.strokeStyle = '#e9e0f9';
+  brush.beginPath();
+  for (let x = 0; x < width; x += 16) {
+    brush.moveTo(x, 0);
+    brush.lineTo(x, height);
+  }
+  for (let y = 5; y < height; y += 12) {
+    brush.moveTo(0, y);
+    brush.lineTo(width, y);
+  }
+  brush.stroke();
+
+  const color = quiet ? '#a789e7' : '#7344db';
+  const barCount = Math.floor(width / 5);
+  brush.lineWidth = 2;
+  brush.lineCap = 'round';
+  for (let bar = 0; bar < barCount; bar++) {
+    const from = Math.floor(bar * sample.length / barCount);
+    const to = Math.floor((bar + 1) * sample.length / barCount);
+    let power = 0;
+    for (let index = from; index < to; index++) power += sample[index] ** 2;
+    const rms = Math.sqrt(power / Math.max(1, to - from));
+    const extent = Math.min(height * 0.44, 1.3 + Math.sqrt(rms) * (quiet ? 37 : 61));
+    const center = height / 2;
+    const x = (bar + 0.5) * width / barCount;
+    brush.strokeStyle = color;
+    brush.beginPath();
+    brush.moveTo(x, center - extent);
+    brush.lineTo(x, center + extent);
+    brush.stroke();
+  }
+}
+
+new ResizeObserver(drawWave).observe(canvas);
+if (profiles.red) {
+  selectSwitch('red');
+  desktop?.postMessage({ ready: true });
+} else {
+  $('switch-empty').textContent = '录音目录暂时无法加载，请刷新重试。';
+  $('preview').disabled = true;
+  $('record').disabled = true;
+}
+</script>
+</head>
+<body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 15h6"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Zm4 4a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></symbol>
+    <symbol id="i-muted" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7V5Z"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 10v4m4-7v10m5-13v16m5-13v10m4-7v4"/></symbol>
+    <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./index.html" aria-label="Keyworld 首页">
+        <span class="brand-mark"><svg><use href="#i-keyboard"/></svg></span>
+        <span>Keyworld</span>
+        <span class="brand-label">键盘声音实验室</span>
+      </a>
+      <button class="button sound-toggle" id="sound-toggle" type="button" aria-pressed="false" aria-label="静音">
+        <svg><use href="#i-volume"/></svg><span>声音开启</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="desktop-audio" id="desktop-audio" hidden>
+      <span id="desktop-audio-status" role="status">后台音效未开启</span>
+      <button class="button" id="desktop-audio-toggle" type="button">开启后台音效</button>
+    </div>
+    <section class="hero" aria-labelledby="page-title">
+      <div class="intro">
+        <h1 id="page-title">听见<span>每一次敲击</span>。</h1>
+        <p>用自己的键盘试听机械轴实录。选一款轴体，<br class="desktop-break">打几行字，比较它们的敲击声。</p>
+      </div>
+      <div class="monitor">
+        <div class="monitor-header">
+          <div class="monitor-title"><svg><use href="#i-wave"/></svg> 声音预览</div>
+          <span class="monitor-state"><span></span><span id="monitor-state"></span></span>
+        </div>
+        <canvas id="waveform" aria-hidden="true"></canvas>
+        <div class="monitor-controls">
+          <button class="button preview-button" id="preview" type="button">
+            <svg><use href="#i-play"/></svg><span>试听</span>
+          </button>
+          <label class="volume-control">
+            <svg aria-hidden="true"><use href="#i-volume"/></svg>
+            <span class="visually-hidden">音量</span>
+            <input id="volume" type="range" min="0" max="100" value="70">
+            <output id="volume-value" for="volume">70%</output>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section class="switch-section" aria-labelledby="switch-title">
+      <div class="section-heading switch-heading">
+        <div class="switch-heading-title">
+          <h2 id="switch-title">选择轴体</h2>
+          <p id="switch-count" role="status"></p>
+        </div>
+        <div class="switch-controls">
+          <label class="switch-search">
+            <svg aria-hidden="true"><use href="#i-search"/></svg>
+            <span class="visually-hidden">搜索轴体</span>
+            <input id="switch-query" type="search" placeholder="搜索品牌或型号" autocomplete="off">
+          </label>
+          <button class="button carousel-button" id="switch-prev" aria-label="查看左侧轴体" aria-controls="switches" disabled><svg aria-hidden="true"><use href="#i-left"/></svg></button>
+          <button class="button carousel-button" id="switch-next" aria-label="查看右侧轴体" aria-controls="switches" disabled><svg aria-hidden="true"><use href="#i-right"/></svg></button>
+        </div>
+      </div>
+      <div id="switches" class="switches" role="group" aria-label="轴体"></div>
+      <p id="switch-empty" class="switch-empty" hidden>没有匹配的轴体。</p>
+    </section>
+
+    <section class="lab" aria-labelledby="lab-title">
+      <div class="lab-header">
+        <div>
+          <h2 id="lab-title">键盘试打</h2>
+          <p>在页面上直接敲击键盘，也可以点击下方键帽。</p>
+        </div>
+        <div class="lab-actions">
+          <button class="button" id="record" type="button" aria-pressed="false">
+            <svg><use href="#i-record"/></svg><span>录制</span>
+          </button>
+          <button class="button export-button" id="export" type="button" disabled>
+            <svg><use href="#i-download"/></svg><span>导出 WAV</span>
+          </button>
+        </div>
+      </div>
+      <div class="typing">
+        <textarea id="typing" rows="2" aria-label="试打文本" placeholder="在这里输入文字，听听你的键盘声…" autocomplete="off" spellcheck="false"></textarea>
+        <button class="clear-button" id="clear" type="button" disabled>清空</button>
+      </div>
+      <div class="board-viewport">
+        <div class="board-scene">
+          <div class="board" id="board" role="group" aria-label="立体虚拟键盘"></div>
+        </div>
+      </div>
+      <div class="lab-footer">
+        <span><span id="recording-source"></span> <a href="./SOURCES.txt">录音来源与许可</a></span>
+        <span id="lab-status" role="status"></span>
+      </div>
+    </section>
+  </main>
+  <style id="keyworld-win-style">
+    .header-inner .kw-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+    .header-inner .kw-actions .button { padding: 7px 12px; font-size: 13px; }
+    .header-inner #desktop-audio {
+      display: flex; align-items: center; gap: 8px; margin: 0;
+      font-size: 13px; color: var(--muted); white-space: nowrap;
+    }
+    .header-inner #desktop-audio[hidden] { display: none; }
+    .header-inner #desktop-audio #desktop-audio-status { max-width: 15em; overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 980px) {
+      .header-inner #desktop-audio #desktop-audio-status { display: none; }
+    }
+
+    .kw-mask {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 9999;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(28, 20, 56, 0.42); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+      animation: kw-fade 0.16s ease-out;
+    }
+    .kw-dialog {
+      width: 420px; max-width: calc(100vw - 48px); box-sizing: border-box;
+      background: #ffffff; border-radius: 18px; padding: 22px 22px 18px;
+      box-shadow: 0 24px 64px rgba(38, 22, 86, 0.26);
+      font-family: inherit; animation: kw-pop 0.18s ease-out;
+    }
+    .kw-dialog h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; color: #2b2350; }
+    .kw-dialog p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.75; color: #5b5470; }
+    .kw-dialog p:last-of-type { margin-bottom: 0; }
+    .kw-dialog .kw-hint {
+      margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+      background: #f5f2ff; color: #4b4366; font-size: 12.5px; line-height: 1.7;
+    }
+    .kw-dialog code {
+      background: #ece7ff; border-radius: 4px; padding: 1px 4px;
+      font-family: Consolas, Menlo, monospace; font-size: 12px; color: #4b3fa8;
+    }
+    .kw-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+    .kw-dialog-actions button {
+      border: 0; border-radius: 10px; padding: 9px 16px; font-size: 13.5px;
+      font-family: inherit; cursor: pointer; transition: background 0.15s ease;
+    }
+    .kw-btn-ghost { background: #f1eefb; color: #5b4bb5; }
+    .kw-btn-ghost:hover { background: #e7e2fa; }
+    .kw-btn-primary { background: #6c5ce7; color: #ffffff; }
+    .kw-btn-primary:hover { background: #5b4bd6; }
+    .kw-btn-primary[disabled] { opacity: 0.6; cursor: default; }
+    .kw-dialog-actions button:focus, .kw-dialog-actions button:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.18); }
+    .kw-bar { height: 4px; border-radius: 3px; background: #ece7ff; overflow: hidden; margin-top: 16px; }
+    .kw-bar span {
+      display: block; height: 100%; width: 38%; border-radius: 3px;
+      background: linear-gradient(90deg, #8b7bf0, #6c5ce7);
+      animation: kw-run 1.1s ease-in-out infinite;
+    }
+    @keyframes kw-run { 0% { transform: translateX(-105%); } 100% { transform: translateX(285%); } }
+    @keyframes kw-fade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes kw-pop { from { opacity: 0; transform: translateY(10px) scale(0.985); } to { opacity: 1; transform: none; } }
+  </style>
+  <script id="keyworld-win-bridge">
+  (function () {
+    if (location.protocol.indexOf('http') !== 0) return;
+    // 记录页面创建的第一个 AudioContext，便于排查无声问题
+    if (window.AudioContext) {
+      var NativeAC = window.AudioContext;
+      window.AudioContext = function (options) {
+        var ctx = new NativeAC(options);
+        window.__kwCtx = ctx;
+        return ctx;
+      };
+      window.AudioContext.prototype = NativeAC.prototype;
+    }
+    var panel = document.getElementById('desktop-audio');
+    var statusEl = document.getElementById('desktop-audio-status');
+    var toggleEl = document.getElementById('desktop-audio-toggle');
+    var active = false;
+
+    var header = document.querySelector('.site-header .header-inner');
+    var soundToggle = document.getElementById('sound-toggle');
+    var autoBtn = null;
+    var updateBtn = null;
+    if (header && panel && soundToggle) {
+      var group = document.createElement('div');
+      group.className = 'kw-actions';
+      header.insertBefore(group, soundToggle);
+      group.appendChild(soundToggle);
+      group.appendChild(panel);
+      panel.hidden = false;
+
+      autoBtn = document.createElement('button');
+      autoBtn.className = 'button';
+      autoBtn.type = 'button';
+      autoBtn.textContent = '开机自启';
+      group.appendChild(autoBtn);
+
+      updateBtn = document.createElement('button');
+      updateBtn.className = 'button';
+      updateBtn.type = 'button';
+      updateBtn.textContent = '检查更新';
+      group.appendChild(updateBtn);
+    }
+
+    // ---- 记住上次选的轴体 ----
+    var savedProfile = null;
+    var restoreTries = 0;
+    function restoreSelection() {
+      if (savedProfile === null) return;
+      var cards = document.querySelectorAll('.switch-card');
+      if (!cards.length) {
+        if (restoreTries++ < 100) setTimeout(restoreSelection, 100);
+        return;
+      }
+      var target = document.querySelector('.switch-card[data-switch="' + savedProfile + '"]');
+      if (target && target.getAttribute('aria-pressed') !== 'true') target.click();
+    }
+
+    fetch('/settings', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.selected) { savedProfile = d.selected; restoreSelection(); }
+      })
+      .catch(function () { });
+
+    var switchBox = document.getElementById('switches');
+    if (switchBox) {
+      switchBox.addEventListener('click', function (event) {
+        var card = event.target.closest ? event.target.closest('.switch-card') : null;
+        if (!card) return;
+        var code = card.getAttribute('data-switch');
+        if (code) fetch('/settings/selected?set=' + encodeURIComponent(code), { cache: 'no-store' }).catch(function () { });
+      });
+    }
+
+    // ---- 把音量/静音同步给外壳（外壳负责托盘状态下发声）----
+    var volumeInput = document.getElementById('volume');
+    var soundBtn = document.getElementById('sound-toggle');
+    function pushAudioSettings() {
+      if (!soundBtn) return;
+      var muted = soundBtn.getAttribute('aria-pressed') === 'true' ? 1 : 0;
+      var level = volumeInput ? volumeInput.value : 70;
+      var profile = savedProfile || 'red';
+      fetch('/audio-settings?profile=' + encodeURIComponent(profile) + '&volume=' + encodeURIComponent(level) +
+        '&muted=' + muted, { cache: 'no-store' }).catch(function () { });
+    }
+    if (volumeInput) volumeInput.addEventListener('input', pushAudioSettings);
+    if (soundBtn) soundBtn.addEventListener('click', function () { setTimeout(pushAudioSettings, 50); });
+
+    // ---- 应用内弹窗（替代 alert / confirm，避免浏览器自带的地址栏标题）----
+    function kwDialog(opts) {
+      opts = opts || {};
+      return new Promise(function (resolve) {
+        var mask = document.createElement('div');
+        mask.className = 'kw-mask';
+        var box = document.createElement('div');
+        box.className = 'kw-dialog';
+        box.setAttribute('role', 'dialog');
+        box.setAttribute('aria-modal', 'true');
+
+        var title = document.createElement('h3');
+        title.textContent = opts.title || 'Keyworld';
+        box.appendChild(title);
+
+        var body = document.createElement('div');
+        box.appendChild(body);
+        (opts.lines || []).forEach(function (line) {
+          var p = document.createElement('p');
+          p.textContent = line;
+          body.appendChild(p);
+        });
+
+        var hint = document.createElement('div');
+        hint.className = 'kw-hint';
+        hint.hidden = true;
+        if (opts.hintHtml) { hint.innerHTML = opts.hintHtml; hint.hidden = false; }
+        if (opts.hint) { hint.textContent = opts.hint; hint.hidden = false; }
+        if (!hint.hidden) box.appendChild(hint);
+
+        var bar = null;
+        if (opts.progress) {
+          bar = document.createElement('div');
+          bar.className = 'kw-bar';
+          bar.innerHTML = '<span></span>';
+          box.appendChild(bar);
+        }
+
+        var actions = document.createElement('div');
+        actions.className = 'kw-dialog-actions';
+        box.appendChild(actions);
+
+        var done = false;
+        function close(value) {
+          if (done) return;
+          done = true;
+          mask.remove();
+          document.removeEventListener('keydown', onKey, true);
+          resolve(value);
+        }
+        function onKey(event) {
+          if (event.key === 'Escape') { event.preventDefault(); close(false); }
+          else if (event.key === 'Enter') { event.preventDefault(); close(true); }
+        }
+
+        var primary = null;
+        if (opts.cancelText) {
+          var ghost = document.createElement('button');
+          ghost.type = 'button';
+          ghost.className = 'kw-btn-ghost';
+          ghost.textContent = opts.cancelText;
+          ghost.addEventListener('click', function () { close(false); });
+          actions.appendChild(ghost);
+        }
+        primary = document.createElement('button');
+        primary.type = 'button';
+        primary.className = 'kw-btn-primary';
+        primary.textContent = opts.okText || '确定';
+        primary.addEventListener('click', function () { close(true); });
+        actions.appendChild(primary);
+        if (opts.okDisabled) primary.disabled = true;
+
+        mask.addEventListener('mousedown', function (event) {
+          if (event.target === mask && opts.dismissible !== false) close(false);
+        });
+        mask.appendChild(box);
+        document.body.appendChild(mask);
+        document.addEventListener('keydown', onKey, true);
+        if (primary && !primary.disabled) primary.focus();
+
+        // 让调用方可以在弹窗里继续改内容（下载进度、错误信息）
+        mask.__kw = { body: body, primary: primary, close: close };
+      });
+    }
+
+    function kwAlert(opts) {
+      opts = opts || {};
+      opts.okText = opts.okText || '知道了';
+      return kwDialog(opts);
+    }
+
+    // ---- 检查更新 ----
+    if (updateBtn) {
+      updateBtn.addEventListener('click', function () {
+        var original = updateBtn.textContent;
+        updateBtn.disabled = true;
+        updateBtn.textContent = '检查中…';
+        fetch('/check-update', { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (d.status === 'latest') {
+              kwAlert({
+                title: '已是最新版本',
+                lines: ['当前版本 ' + d.current + '，没有可用的更新。']
+              });
+            } else if (d.status === 'update') {
+              kwDialog({
+                title: '发现新版本 ' + d.version,
+                lines: ['当前版本 ' + d.current + '，可以更新到 ' + d.version + '。',
+                        '更新完成后程序会自动重启。'],
+                hint: d.notes || '',
+                okText: '立即更新',
+                cancelText: '稍后'
+              }).then(function (ok) {
+                if (!ok) return;
+                updateBtn.textContent = '下载中…';
+                var pending = kwDialog({
+                  title: '正在下载更新包',
+                  lines: ['下载完成后程序会自动关闭、替换文件，然后重新启动。'],
+                  progress: true,
+                  okText: '请稍候…',
+                  okDisabled: true,
+                  dismissible: false
+                });
+                fetch('/download-update?url=' + encodeURIComponent(d.url), { cache: 'no-store' })
+                  .then(function (r) { return r.json(); })
+                  .then(function (x) {
+                    if (!x.ok) {
+                      pending.then(function () { });
+                      var mask = document.querySelector('.kw-mask');
+                      if (mask && mask.__kw) {
+                        mask.__kw.body.innerHTML = '';
+                        var p = document.createElement('p');
+                        p.textContent = '更新失败：' + (x.error || '未知错误');
+                        mask.__kw.body.appendChild(p);
+                        mask.__kw.primary.textContent = '关闭';
+                        mask.__kw.primary.disabled = false;
+                        var b = mask.querySelector('.kw-bar');
+                        if (b) b.remove();
+                        mask.__kw.primary.onclick = mask.__kw.close;
+                      }
+                    } else {
+                      var m2 = document.querySelector('.kw-mask');
+                      if (m2 && m2.__kw) {
+                        m2.__kw.body.innerHTML = '';
+                        var p2 = document.createElement('p');
+                        p2.textContent = '更新包已就绪，程序马上重启完成安装。';
+                        m2.__kw.body.appendChild(p2);
+                      }
+                    }
+                  })
+                  .catch(function () {
+                    var m3 = document.querySelector('.kw-mask');
+                    if (m3 && m3.__kw) {
+                      m3.__kw.body.innerHTML = '';
+                      var p3 = document.createElement('p');
+                      p3.textContent = '更新请求没有返回，可能已被其他程序占用，请稍后重试。';
+                      m3.__kw.body.appendChild(p3);
+                      m3.__kw.primary.textContent = '关闭';
+                      m3.__kw.primary.disabled = false;
+                      var b3 = m3.querySelector('.kw-bar');
+                      if (b3) b3.remove();
+                    }
+                  });
+              });
+            } else if (d.status === 'unconfigured') {
+              kwAlert({
+                title: '还没有配置更新源',
+                lines: ['程序会去读一份更新清单来判断有没有新版本，现在还没找到这份清单。'],
+                hintHtml: '把 <code>update.json</code> 放到 Keyworld.exe 同一个文件夹，内容形如：<br>' +
+                  '<code>{"version":"0.3.2","url":"下载地址","notes":"更新说明"}</code><br><br>' +
+                  '或者新建注册表字符串值 <code>HKCU\\Software\\Keyworld\\UpdateManifestUrl</code>，指向清单的完整网址。'
+              });
+            } else {
+              kwAlert({
+                title: '检查更新失败',
+                lines: ['连不上更新源，或者清单内容的格式不对。'],
+                hint: '确认 update.json 里的 url 可以直接下载到 zip，且本机能正常上网。'
+              });
+            }
+          })
+          .catch(function () {
+            kwAlert({ title: '检查更新失败', lines: ['本地服务没有响应，请重启程序后再试。'] });
+          })
+          .then(function () {
+            updateBtn.disabled = false;
+            updateBtn.textContent = original;
+          });
+      });
+    }
+
+    function renderAuto(enabled) {
+      if (!autoBtn) return;
+      autoBtn.textContent = enabled ? '关闭开机自启' : '开机自启';
+      autoBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    }
+
+    function loadAuto() {
+      fetch('/autostart', { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { renderAuto(!!d.enabled); })
+        .catch(function () { });
+    }
+
+    if (autoBtn) {
+      autoBtn.addEventListener('click', function () {
+        var on = autoBtn.getAttribute('aria-pressed') === 'true';
+        fetch('/autostart?set=' + (on ? 0 : 1), { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { renderAuto(!!d.enabled); })
+          .catch(function () { });
+      });
+    }
+
+    loadAuto();
+
+    var NAMED = {
+      Space: ' ', Enter: 'Enter', Backspace: 'Backspace', Tab: 'Tab', Escape: 'Escape',
+      CapsLock: 'CapsLock', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Control',
+      ControlRight: 'Control', AltLeft: 'Alt', AltRight: 'Alt', MetaLeft: 'Meta', MetaRight: 'Meta',
+      ArrowLeft: 'ArrowLeft', ArrowUp: 'ArrowUp', ArrowRight: 'ArrowRight', ArrowDown: 'ArrowDown',
+      Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', Insert: 'Insert', Delete: 'Delete',
+      Semicolon: ';', Equal: '=', Comma: ',', Minus: '-', Period: '.', Slash: '/', Backquote: '`',
+      BracketLeft: '[', Backslash: '\\\\', BracketRight: ']', Quote: "'",
+      NumpadMultiply: '*', NumpadAdd: '+', NumpadSubtract: '-', NumpadDecimal: '.', NumpadDivide: '/', NumLock: 'NumLock'
+    };
+
+    function keyOf(code) {
+      if (NAMED[code]) return NAMED[code];
+      if (/^Key[A-Z]$/.test(code)) return code.charAt(3).toLowerCase();
+      if (/^Digit[0-9]$/.test(code)) return code.charAt(5);
+      if (/^Numpad[0-9]$/.test(code)) return code.charAt(6);
+      if (/^F[0-9]{1,2}$/.test(code)) return code;
+      return 'Unidentified';
+    }
+
+    function render() {
+      if (!panel) return;
+      panel.hidden = false;
+      if (statusEl) {
+        statusEl.textContent = active ? '背景音已开' : '背景音已关';
+        statusEl.title = active
+          ? '后台音效已开启，在微信、Word 等任意应用里打字也有声音'
+          : '后台音效未开启';
+      }
+      if (toggleEl) {
+        toggleEl.textContent = active ? '关闭后台音效' : '开启后台音效';
+        toggleEl.setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+    }
+
+    function dispatchKey(code, down) {
+      // 窗口在前台时由页面自己的键盘监听处理，避免重音
+      if (document.hasFocus()) return;
+      try {
+        document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {
+          code: code, key: keyOf(code), bubbles: true, cancelable: true
+        }));
+      } catch (error) { }
+    }
+
+    function connect() {
+      if (typeof EventSource === 'undefined') return;
+      var source = new EventSource('/events');
+      source.onmessage = function (event) {
+        var message;
+        try { message = JSON.parse(event.data); } catch (error) { return; }
+        if (message.type === 'key') dispatchKey(message.code, message.down);
+        else if (message.type === 'state') { active = !!message.active; render(); }
+      };
+    }
+
+    if (toggleEl) {
+      toggleEl.addEventListener('click', function () {
+        // 借一次「试听」点击解锁 Web Audio，否则后台音效可能因自动播放策略无声
+        var preview = document.getElementById('preview');
+        if (preview) { try { preview.click(); } catch (error) { } }
+        fetch('/toggle', { cache: 'no-store' }).catch(function () { });
+      });
+    }
+
+    render();
+    connect();
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,443 @@
+const fs = require('fs');
+
+const pristine = 'C:\\Users\\Public\\keyworld-tools\\final\\web\\index.html';
+const target = 'C:\\Users\\储\\Doubao\\chats\\2026-12-11\\new-chat\\Keyworld-Windows\\app\\index.html';
+
+let html = fs.readFileSync(pristine, 'utf8');
+
+const shim = `
+  <style id="keyworld-win-style">
+    .header-inner .kw-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+    .header-inner .kw-actions .button { padding: 7px 12px; font-size: 13px; }
+    .header-inner #desktop-audio {
+      display: flex; align-items: center; gap: 8px; margin: 0;
+      font-size: 13px; color: var(--muted); white-space: nowrap;
+    }
+    .header-inner #desktop-audio[hidden] { display: none; }
+    .header-inner #desktop-audio #desktop-audio-status { max-width: 15em; overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 980px) {
+      .header-inner #desktop-audio #desktop-audio-status { display: none; }
+    }
+
+    .kw-mask {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 9999;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(28, 20, 56, 0.42); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+      animation: kw-fade 0.16s ease-out;
+    }
+    .kw-dialog {
+      width: 420px; max-width: calc(100vw - 48px); box-sizing: border-box;
+      background: #ffffff; border-radius: 18px; padding: 22px 22px 18px;
+      box-shadow: 0 24px 64px rgba(38, 22, 86, 0.26);
+      font-family: inherit; animation: kw-pop 0.18s ease-out;
+    }
+    .kw-dialog h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; color: #2b2350; }
+    .kw-dialog p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.75; color: #5b5470; }
+    .kw-dialog p:last-of-type { margin-bottom: 0; }
+    .kw-dialog .kw-hint {
+      margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+      background: #f5f2ff; color: #4b4366; font-size: 12.5px; line-height: 1.7;
+    }
+    .kw-dialog code {
+      background: #ece7ff; border-radius: 4px; padding: 1px 4px;
+      font-family: Consolas, Menlo, monospace; font-size: 12px; color: #4b3fa8;
+    }
+    .kw-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+    .kw-dialog-actions button {
+      border: 0; border-radius: 10px; padding: 9px 16px; font-size: 13.5px;
+      font-family: inherit; cursor: pointer; transition: background 0.15s ease;
+    }
+    .kw-btn-ghost { background: #f1eefb; color: #5b4bb5; }
+    .kw-btn-ghost:hover { background: #e7e2fa; }
+    .kw-btn-primary { background: #6c5ce7; color: #ffffff; }
+    .kw-btn-primary:hover { background: #5b4bd6; }
+    .kw-btn-primary[disabled] { opacity: 0.6; cursor: default; }
+    .kw-dialog-actions button:focus, .kw-dialog-actions button:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.18); }
+    .kw-bar { height: 4px; border-radius: 3px; background: #ece7ff; overflow: hidden; margin-top: 16px; }
+    .kw-bar span {
+      display: block; height: 100%; width: 38%; border-radius: 3px;
+      background: linear-gradient(90deg, #8b7bf0, #6c5ce7);
+      animation: kw-run 1.1s ease-in-out infinite;
+    }
+    @keyframes kw-run { 0% { transform: translateX(-105%); } 100% { transform: translateX(285%); } }
+    @keyframes kw-fade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes kw-pop { from { opacity: 0; transform: translateY(10px) scale(0.985); } to { opacity: 1; transform: none; } }
+  </style>
+  <script id="keyworld-win-bridge">
+  (function () {
+    if (location.protocol.indexOf('http') !== 0) return;
+    // 记录页面创建的第一个 AudioContext，便于排查无声问题
+    if (window.AudioContext) {
+      var NativeAC = window.AudioContext;
+      window.AudioContext = function (options) {
+        var ctx = new NativeAC(options);
+        window.__kwCtx = ctx;
+        return ctx;
+      };
+      window.AudioContext.prototype = NativeAC.prototype;
+    }
+    var panel = document.getElementById('desktop-audio');
+    var statusEl = document.getElementById('desktop-audio-status');
+    var toggleEl = document.getElementById('desktop-audio-toggle');
+    var active = false;
+
+    var header = document.querySelector('.site-header .header-inner');
+    var soundToggle = document.getElementById('sound-toggle');
+    var autoBtn = null;
+    var updateBtn = null;
+    if (header && panel && soundToggle) {
+      var group = document.createElement('div');
+      group.className = 'kw-actions';
+      header.insertBefore(group, soundToggle);
+      group.appendChild(soundToggle);
+      group.appendChild(panel);
+      panel.hidden = false;
+
+      autoBtn = document.createElement('button');
+      autoBtn.className = 'button';
+      autoBtn.type = 'button';
+      autoBtn.textContent = '开机自启';
+      group.appendChild(autoBtn);
+
+      updateBtn = document.createElement('button');
+      updateBtn.className = 'button';
+      updateBtn.type = 'button';
+      updateBtn.textContent = '检查更新';
+      group.appendChild(updateBtn);
+    }
+
+    // ---- 记住上次选的轴体 ----
+    var savedProfile = null;
+    var restoreTries = 0;
+    function restoreSelection() {
+      if (savedProfile === null) return;
+      var cards = document.querySelectorAll('.switch-card');
+      if (!cards.length) {
+        if (restoreTries++ < 100) setTimeout(restoreSelection, 100);
+        return;
+      }
+      var target = document.querySelector('.switch-card[data-switch="' + savedProfile + '"]');
+      if (target && target.getAttribute('aria-pressed') !== 'true') target.click();
+    }
+
+    fetch('/settings', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.selected) { savedProfile = d.selected; restoreSelection(); }
+      })
+      .catch(function () { });
+
+    var switchBox = document.getElementById('switches');
+    if (switchBox) {
+      switchBox.addEventListener('click', function (event) {
+        var card = event.target.closest ? event.target.closest('.switch-card') : null;
+        if (!card) return;
+        var code = card.getAttribute('data-switch');
+        if (code) fetch('/settings/selected?set=' + encodeURIComponent(code), { cache: 'no-store' }).catch(function () { });
+      });
+    }
+
+    // ---- 把音量/静音同步给外壳（外壳负责托盘状态下发声）----
+    var volumeInput = document.getElementById('volume');
+    var soundBtn = document.getElementById('sound-toggle');
+    function pushAudioSettings() {
+      if (!soundBtn) return;
+      var muted = soundBtn.getAttribute('aria-pressed') === 'true' ? 1 : 0;
+      var level = volumeInput ? volumeInput.value : 70;
+      var profile = savedProfile || 'red';
+      fetch('/audio-settings?profile=' + encodeURIComponent(profile) + '&volume=' + encodeURIComponent(level) +
+        '&muted=' + muted, { cache: 'no-store' }).catch(function () { });
+    }
+    if (volumeInput) volumeInput.addEventListener('input', pushAudioSettings);
+    if (soundBtn) soundBtn.addEventListener('click', function () { setTimeout(pushAudioSettings, 50); });
+
+    // ---- 应用内弹窗（替代 alert / confirm，避免浏览器自带的地址栏标题）----
+    function kwDialog(opts) {
+      opts = opts || {};
+      return new Promise(function (resolve) {
+        var mask = document.createElement('div');
+        mask.className = 'kw-mask';
+        var box = document.createElement('div');
+        box.className = 'kw-dialog';
+        box.setAttribute('role', 'dialog');
+        box.setAttribute('aria-modal', 'true');
+
+        var title = document.createElement('h3');
+        title.textContent = opts.title || 'Keyworld';
+        box.appendChild(title);
+
+        var body = document.createElement('div');
+        box.appendChild(body);
+        (opts.lines || []).forEach(function (line) {
+          var p = document.createElement('p');
+          p.textContent = line;
+          body.appendChild(p);
+        });
+
+        var hint = document.createElement('div');
+        hint.className = 'kw-hint';
+        hint.hidden = true;
+        if (opts.hintHtml) { hint.innerHTML = opts.hintHtml; hint.hidden = false; }
+        if (opts.hint) { hint.textContent = opts.hint; hint.hidden = false; }
+        if (!hint.hidden) box.appendChild(hint);
+
+        var bar = null;
+        if (opts.progress) {
+          bar = document.createElement('div');
+          bar.className = 'kw-bar';
+          bar.innerHTML = '<span></span>';
+          box.appendChild(bar);
+        }
+
+        var actions = document.createElement('div');
+        actions.className = 'kw-dialog-actions';
+        box.appendChild(actions);
+
+        var done = false;
+        function close(value) {
+          if (done) return;
+          done = true;
+          mask.remove();
+          document.removeEventListener('keydown', onKey, true);
+          resolve(value);
+        }
+        function onKey(event) {
+          if (event.key === 'Escape') { event.preventDefault(); close(false); }
+          else if (event.key === 'Enter') { event.preventDefault(); close(true); }
+        }
+
+        var primary = null;
+        if (opts.cancelText) {
+          var ghost = document.createElement('button');
+          ghost.type = 'button';
+          ghost.className = 'kw-btn-ghost';
+          ghost.textContent = opts.cancelText;
+          ghost.addEventListener('click', function () { close(false); });
+          actions.appendChild(ghost);
+        }
+        primary = document.createElement('button');
+        primary.type = 'button';
+        primary.className = 'kw-btn-primary';
+        primary.textContent = opts.okText || '确定';
+        primary.addEventListener('click', function () { close(true); });
+        actions.appendChild(primary);
+        if (opts.okDisabled) primary.disabled = true;
+
+        mask.addEventListener('mousedown', function (event) {
+          if (event.target === mask && opts.dismissible !== false) close(false);
+        });
+        mask.appendChild(box);
+        document.body.appendChild(mask);
+        document.addEventListener('keydown', onKey, true);
+        if (primary && !primary.disabled) primary.focus();
+
+        // 让调用方可以在弹窗里继续改内容（下载进度、错误信息）
+        mask.__kw = { body: body, primary: primary, close: close };
+      });
+    }
+
+    function kwAlert(opts) {
+      opts = opts || {};
+      opts.okText = opts.okText || '知道了';
+      return kwDialog(opts);
+    }
+
+    // ---- 检查更新 ----
+    if (updateBtn) {
+      updateBtn.addEventListener('click', function () {
+        var original = updateBtn.textContent;
+        updateBtn.disabled = true;
+        updateBtn.textContent = '检查中…';
+        fetch('/check-update', { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (d.status === 'latest') {
+              kwAlert({
+                title: '已是最新版本',
+                lines: ['当前版本 ' + d.current + '，没有可用的更新。']
+              });
+            } else if (d.status === 'update') {
+              kwDialog({
+                title: '发现新版本 ' + d.version,
+                lines: ['当前版本 ' + d.current + '，可以更新到 ' + d.version + '。',
+                        '更新完成后程序会自动重启。'],
+                hint: d.notes || '',
+                okText: '立即更新',
+                cancelText: '稍后'
+              }).then(function (ok) {
+                if (!ok) return;
+                updateBtn.textContent = '下载中…';
+                var pending = kwDialog({
+                  title: '正在下载更新包',
+                  lines: ['下载完成后程序会自动关闭、替换文件，然后重新启动。'],
+                  progress: true,
+                  okText: '请稍候…',
+                  okDisabled: true,
+                  dismissible: false
+                });
+                fetch('/download-update?url=' + encodeURIComponent(d.url), { cache: 'no-store' })
+                  .then(function (r) { return r.json(); })
+                  .then(function (x) {
+                    if (!x.ok) {
+                      pending.then(function () { });
+                      var mask = document.querySelector('.kw-mask');
+                      if (mask && mask.__kw) {
+                        mask.__kw.body.innerHTML = '';
+                        var p = document.createElement('p');
+                        p.textContent = '更新失败：' + (x.error || '未知错误');
+                        mask.__kw.body.appendChild(p);
+                        mask.__kw.primary.textContent = '关闭';
+                        mask.__kw.primary.disabled = false;
+                        var b = mask.querySelector('.kw-bar');
+                        if (b) b.remove();
+                        mask.__kw.primary.onclick = mask.__kw.close;
+                      }
+                    } else {
+                      var m2 = document.querySelector('.kw-mask');
+                      if (m2 && m2.__kw) {
+                        m2.__kw.body.innerHTML = '';
+                        var p2 = document.createElement('p');
+                        p2.textContent = '更新包已就绪，程序马上重启完成安装。';
+                        m2.__kw.body.appendChild(p2);
+                      }
+                    }
+                  })
+                  .catch(function () {
+                    var m3 = document.querySelector('.kw-mask');
+                    if (m3 && m3.__kw) {
+                      m3.__kw.body.innerHTML = '';
+                      var p3 = document.createElement('p');
+                      p3.textContent = '更新请求没有返回，可能已被其他程序占用，请稍后重试。';
+                      m3.__kw.body.appendChild(p3);
+                      m3.__kw.primary.textContent = '关闭';
+                      m3.__kw.primary.disabled = false;
+                      var b3 = m3.querySelector('.kw-bar');
+                      if (b3) b3.remove();
+                    }
+                  });
+              });
+            } else if (d.status === 'unconfigured') {
+              kwAlert({
+                title: '还没有配置更新源',
+                lines: ['程序会去读一份更新清单来判断有没有新版本，现在还没找到这份清单。'],
+                hintHtml: '把 <code>update.json</code> 放到 Keyworld.exe 同一个文件夹，内容形如：<br>' +
+                  '<code>{"version":"0.3.2","url":"下载地址","notes":"更新说明"}</code><br><br>' +
+                  '或者新建注册表字符串值 <code>HKCU\\\\Software\\\\Keyworld\\\\UpdateManifestUrl</code>，指向清单的完整网址。'
+              });
+            } else {
+              kwAlert({
+                title: '检查更新失败',
+                lines: ['连不上更新源，或者清单内容的格式不对。'],
+                hint: '确认 update.json 里的 url 可以直接下载到 zip，且本机能正常上网。'
+              });
+            }
+          })
+          .catch(function () {
+            kwAlert({ title: '检查更新失败', lines: ['本地服务没有响应，请重启程序后再试。'] });
+          })
+          .then(function () {
+            updateBtn.disabled = false;
+            updateBtn.textContent = original;
+          });
+      });
+    }
+
+    function renderAuto(enabled) {
+      if (!autoBtn) return;
+      autoBtn.textContent = enabled ? '关闭开机自启' : '开机自启';
+      autoBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    }
+
+    function loadAuto() {
+      fetch('/autostart', { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { renderAuto(!!d.enabled); })
+        .catch(function () { });
+    }
+
+    if (autoBtn) {
+      autoBtn.addEventListener('click', function () {
+        var on = autoBtn.getAttribute('aria-pressed') === 'true';
+        fetch('/autostart?set=' + (on ? 0 : 1), { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { renderAuto(!!d.enabled); })
+          .catch(function () { });
+      });
+    }
+
+    loadAuto();
+
+    var NAMED = {
+      Space: ' ', Enter: 'Enter', Backspace: 'Backspace', Tab: 'Tab', Escape: 'Escape',
+      CapsLock: 'CapsLock', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Control',
+      ControlRight: 'Control', AltLeft: 'Alt', AltRight: 'Alt', MetaLeft: 'Meta', MetaRight: 'Meta',
+      ArrowLeft: 'ArrowLeft', ArrowUp: 'ArrowUp', ArrowRight: 'ArrowRight', ArrowDown: 'ArrowDown',
+      Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', Insert: 'Insert', Delete: 'Delete',
+      Semicolon: ';', Equal: '=', Comma: ',', Minus: '-', Period: '.', Slash: '/', Backquote: '${'`'}',
+      BracketLeft: '[', Backslash: '\\\\\\\\', BracketRight: ']', Quote: "'",
+      NumpadMultiply: '*', NumpadAdd: '+', NumpadSubtract: '-', NumpadDecimal: '.', NumpadDivide: '/', NumLock: 'NumLock'
+    };
+
+    function keyOf(code) {
+      if (NAMED[code]) return NAMED[code];
+      if (/^Key[A-Z]$/.test(code)) return code.charAt(3).toLowerCase();
+      if (/^Digit[0-9]$/.test(code)) return code.charAt(5);
+      if (/^Numpad[0-9]$/.test(code)) return code.charAt(6);
+      if (/^F[0-9]{1,2}$/.test(code)) return code;
+      return 'Unidentified';
+    }
+
+    function render() {
+      if (!panel) return;
+      panel.hidden = false;
+      if (statusEl) {
+        statusEl.textContent = active ? '背景音已开' : '背景音已关';
+        statusEl.title = active
+          ? '后台音效已开启，在微信、Word 等任意应用里打字也有声音'
+          : '后台音效未开启';
+      }
+      if (toggleEl) {
+        toggleEl.textContent = active ? '关闭后台音效' : '开启后台音效';
+        toggleEl.setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+    }
+
+    function dispatchKey(code, down) {
+      // 窗口在前台时由页面自己的键盘监听处理，避免重音
+      if (document.hasFocus()) return;
+      try {
+        document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {
+          code: code, key: keyOf(code), bubbles: true, cancelable: true
+        }));
+      } catch (error) { }
+    }
+
+    function connect() {
+      if (typeof EventSource === 'undefined') return;
+      var source = new EventSource('/events');
+      source.onmessage = function (event) {
+        var message;
+        try { message = JSON.parse(event.data); } catch (error) { return; }
+        if (message.type === 'key') dispatchKey(message.code, message.down);
+        else if (message.type === 'state') { active = !!message.active; render(); }
+      };
+    }
+
+    if (toggleEl) {
+      toggleEl.addEventListener('click', function () {
+        // 借一次「试听」点击解锁 Web Audio，否则后台音效可能因自动播放策略无声
+        var preview = document.getElementById('preview');
+        if (preview) { try { preview.click(); } catch (error) { } }
+        fetch('/toggle', { cache: 'no-store' }).catch(function () { });
+      });
+    }
+
+    render();
+    connect();
+  })();
+  </script>
+`;
+
+html = html.replace(/\s*<\/body>/, shim + '</body>');
+fs.writeFileSync(target, html);
+console.log('patched size', html.length);
