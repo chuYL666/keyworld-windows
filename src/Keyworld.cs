@@ -104,9 +104,13 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.3.4";
-        // 内置更新清单地址：改仓库时只改这一行
-        const string DefaultManifestUrl = "https://cdn.jsdelivr.net/gh/chuYL666/keyworld-windows@main/update.json";
+        const string AppVersion = "0.3.5";
+        // 内置更新清单地址（按顺序尝试，第一个通了就用它）
+        static readonly string[] DefaultManifestUrls = new string[] {
+            "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
+            "https://ghfast.top/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
+            "https://cdn.jsdelivr.net/gh/chuYL666/keyworld-windows@main/update.json"
+        };
 
         [DllImport("kernel32.dll", CharSet = CharSet.Auto)]
         static extern IntPtr GetModuleHandle(string lpModuleName);
@@ -452,7 +456,19 @@ namespace Keyworld
 
         static string CheckUpdate()
         {
-            string manifestUrl = ResolveManifestUrl();
+            string overrideUrl = ResolveManifestUrl();
+            if (!string.IsNullOrEmpty(overrideUrl)) return CheckUpdateFrom(overrideUrl);
+            string last = "{\"status\":\"offline\",\"current\":\"" + AppVersion + "\"}";
+            for (int i = 0; i < DefaultManifestUrls.Length; i++)
+            {
+                last = CheckUpdateFrom(DefaultManifestUrls[i]);
+                if (last.IndexOf("\"status\":\"offline\"") < 0) return last;
+            }
+            return last;
+        }
+
+        static string CheckUpdateFrom(string manifestUrl)
+        {
             if (string.IsNullOrEmpty(manifestUrl))
                 return "{\"status\":\"unconfigured\",\"current\":\"" + AppVersion + "\"}";
             try
@@ -629,8 +645,8 @@ namespace Keyworld
             if (!string.IsNullOrEmpty(fromRegistry)) return fromRegistry;
             string local = Path.Combine(baseDir, "update.json");
             if (File.Exists(local)) return local;
-            // 内置默认清单（代码仓库里维护），装了就能检查更新
-            return DefaultManifestUrl;
+            // 没有本地配置时走内置的多条地址（见 CheckUpdate）
+            return "";
         }
 
         static string DownloadText(string url, int timeoutMs)
