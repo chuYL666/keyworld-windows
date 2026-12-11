@@ -104,7 +104,7 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.3.6";
+        const string AppVersion = "0.3.7";
         // 内置更新清单地址（按顺序尝试，第一个通了就用它）
         static readonly string[] DefaultManifestUrls = new string[] {
             "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
@@ -183,6 +183,7 @@ namespace Keyworld
             int td;
             if (int.TryParse(st2, out td) && td >= 0) statToday = td;
             if (statDate != DateTime.Now.ToString("yyyy-MM-dd")) { statToday = 0; statDate = DateTime.Now.ToString("yyyy-MM-dd"); }
+            LoadStatsDetail();
 
             audio.Profile = LoadStringSetting("SelectedProfile", "red");
             audio.Muted = LoadSetting("Muted", false);
@@ -246,6 +247,7 @@ namespace Keyworld
             }
             try { if (edgeProcess != null && !edgeProcess.HasExited) edgeProcess.Kill(); } catch { }
             try { if (tray != null) { tray.Visible = false; tray.Dispose(); } } catch { }
+            try { SaveStats(); } catch { }   // 退出前把还没落盘的统计写下去
             try { audio.Close(); } catch { }
             try { Application.Exit(); } catch { }
             Environment.Exit(0);
@@ -560,7 +562,7 @@ namespace Keyworld
                 statKeys[code] = c + 1;
                 statRecent.Add(now);
                 if (statRecent.Count > 4000) statRecent.RemoveRange(0, 1000);
-                if ((now - statLastSave).TotalSeconds >= 5) { statLastSave = now; save = true; }
+                if ((now - statLastSave).TotalSeconds >= 2) { statLastSave = now; save = true; }
             }
             if (save) SaveStats();
         }
@@ -570,15 +572,68 @@ namespace Keyworld
             long total;
             int today;
             string date;
+            string hourlyText;
+            string keysText;
             lock (statsLock)
             {
                 total = statTotal;
                 today = statToday;
                 date = statDate;
+                StringBuilder hb = new StringBuilder();
+                for (int i = 0; i < 24; i++)
+                {
+                    if (i > 0) hb.Append(',');
+                    hb.Append(statHourly[i]);
+                }
+                hourlyText = hb.ToString();
+                StringBuilder kb = new StringBuilder();
+                foreach (KeyValuePair<string, int> kv in statKeys)
+                {
+                    if (kb.Length > 0) kb.Append('|');
+                    kb.Append(kv.Key).Append('=').Append(kv.Value);
+                }
+                keysText = kb.ToString();
             }
             SaveStringSetting("StatsTotal", total.ToString());
             SaveStringSetting("StatsToday", today.ToString());
             SaveStringSetting("StatsDate", date);
+            SaveStringSetting("StatsHourly", hourlyText);
+            SaveStringSetting("StatsKeys", keysText);
+        }
+
+        // 小时分布和最常用键也落盘，重启后柱状图和 chips 不会变空
+        static void LoadStatsDetail()
+        {
+            if (statDate != DateTime.Now.ToString("yyyy-MM-dd")) return;
+            string hourlyText = LoadStringSetting("StatsHourly", "");
+            if (hourlyText.Length > 0)
+            {
+                string[] parts = hourlyText.Split(',');
+                lock (statsLock)
+                {
+                    for (int i = 0; i < 24 && i < parts.Length; i++)
+                    {
+                        int v;
+                        if (int.TryParse(parts[i], out v) && v >= 0) statHourly[i] = v;
+                    }
+                }
+            }
+            string keysText = LoadStringSetting("StatsKeys", "");
+            if (keysText.Length > 0)
+            {
+                string[] items = keysText.Split('|');
+                lock (statsLock)
+                {
+                    for (int i = 0; i < items.Length; i++)
+                    {
+                        int eq = items[i].IndexOf('=');
+                        if (eq <= 0) continue;
+                        int v;
+                        if (int.TryParse(items[i].Substring(eq + 1), out v) && v > 0)
+                            statKeys[items[i].Substring(0, eq)] = v;
+                    }
+                }
+            }
         }
 
         static void ResetStats()
@@ -1587,6 +1642,7 @@ namespace Keyworld
         }
     }
 }
+
 
 
 
