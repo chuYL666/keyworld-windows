@@ -62,6 +62,42 @@ const shim = `
     @keyframes kw-run { 0% { transform: translateX(-105%); } 100% { transform: translateX(285%); } }
     @keyframes kw-fade { from { opacity: 0; } to { opacity: 1; } }
     @keyframes kw-pop { from { opacity: 0; transform: translateY(10px) scale(0.985); } to { opacity: 1; transform: none; } }
+
+    .kw-stats {
+      margin: 16px 0 6px; padding: 22px 24px 18px; border-radius: 20px;
+      background: #ffffff; border: 1px solid #ece7fb;
+      box-shadow: 0 12px 32px rgba(76, 54, 158, 0.07);
+      transition: opacity 0.2s ease;
+    }
+    .kw-stats[data-on="0"] { opacity: 0.62; }
+    .kw-stats-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    .kw-stats-head h2 { margin: 0; font-size: 17px; font-weight: 600; color: #2b2350; }
+    .kw-stats-sub { margin: 5px 0 0; font-size: 12.5px; color: #8b85a3; }
+    .kw-stats-actions { display: flex; gap: 8px; flex: none; }
+    .kw-stats-actions .button { padding: 6px 12px; font-size: 12.5px; }
+    .kw-stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 18px 0 4px; }
+    .kw-stat { background: #faf8ff; border-radius: 14px; padding: 12px 14px; }
+    .kw-stat b {
+      display: block; font-size: 26px; line-height: 1.15; font-weight: 650; color: #4b3fa8;
+      font-variant-numeric: tabular-nums; letter-spacing: -0.5px;
+    }
+    .kw-stat span { display: block; margin-top: 4px; font-size: 12px; color: #8b85a3; }
+    .kw-hourly-title { margin-top: 16px; font-size: 12px; color: #8b85a3; }
+    .kw-hourly { display: flex; align-items: flex-end; gap: 3px; height: 62px; margin-top: 8px; }
+    .kw-hourly i {
+      flex: 1 1 0; min-height: 2px; border-radius: 3px 3px 0 0; background: #e8e3ff;
+      transition: height 0.35s cubic-bezier(0.2, 0.8, 0.3, 1), background 0.2s ease;
+    }
+    .kw-hourly i.now { background: #6c5ce7; }
+    .kw-axis { display: flex; justify-content: space-between; margin-top: 6px; font-size: 10.5px; color: #b3adc9; }
+    .kw-stats-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+    .kw-stats-foot .kw-foot-label { font-size: 12px; color: #8b85a3; margin-right: 2px; }
+    .kw-chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+      border-radius: 999px; background: #f3f0ff; color: #4b3fa8; font-size: 12px;
+    }
+    .kw-chip em { font-style: normal; font-weight: 600; color: #6c5ce7; }
+    .kw-stats-off-hint { margin-top: 10px; font-size: 12px; color: #a29bbd; }
   </style>
   <script id="keyworld-win-bridge">
   (function () {
@@ -431,6 +467,151 @@ const shim = `
         fetch('/toggle', { cache: 'no-store' }).catch(function () { });
       });
     }
+
+    // ---- 按键次数统计 ----
+    (function () {
+      var host = document.querySelector('.switch-section');
+      if (!host || !host.parentNode) return;
+
+      var section = document.createElement('section');
+      section.className = 'kw-stats';
+      section.id = 'kw-stats';
+      section.setAttribute('data-on', '1');
+      section.innerHTML =
+        '<div class="kw-stats-head">' +
+          '<div>' +
+            '<h2>键盘使用统计</h2>' +
+            '<p class="kw-stats-sub">今天敲了多少下，哪些键按得最多</p>' +
+          '</div>' +
+          '<div class="kw-stats-actions">' +
+            '<button class="button" type="button" id="kw-stats-toggle">统计已开启</button>' +
+            '<button class="button" type="button" id="kw-stats-reset">清零</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="kw-stats-grid">' +
+          '<div class="kw-stat"><b id="kw-today">0</b><span>今日按键</span></div>' +
+          '<div class="kw-stat"><b id="kw-rate">0</b><span>每分钟</span></div>' +
+          '<div class="kw-stat"><b id="kw-session">0</b><span>本次运行</span></div>' +
+          '<div class="kw-stat"><b id="kw-total">0</b><span>累计</span></div>' +
+        '</div>' +
+        '<div class="kw-hourly-title">今日每小时分布</div>' +
+        '<div class="kw-hourly" id="kw-hourly" aria-label="今日每小时按键分布"></div>' +
+        '<div class="kw-axis"><span>0 点</span><span>6 点</span><span>12 点</span><span>18 点</span><span>23 点</span></div>' +
+        '<div class="kw-stats-foot"><span class="kw-foot-label">最常用</span><span id="kw-top"></span></div>' +
+        '<div class="kw-stats-off-hint" id="kw-off-hint" hidden>统计已关闭，按键不再计数。</div>';
+      host.parentNode.insertBefore(section, host);
+
+      var elToday = document.getElementById('kw-today');
+      var elRate = document.getElementById('kw-rate');
+      var elSession = document.getElementById('kw-session');
+      var elTotal = document.getElementById('kw-total');
+      var elHourly = document.getElementById('kw-hourly');
+      var elTop = document.getElementById('kw-top');
+      var elOff = document.getElementById('kw-off-hint');
+      var btnToggle = document.getElementById('kw-stats-toggle');
+      var btnReset = document.getElementById('kw-stats-reset');
+
+      var bars = [];
+      for (var h = 0; h < 24; h++) {
+        var bar = document.createElement('i');
+        bar.setAttribute('title', h + ' 点');
+        elHourly.appendChild(bar);
+        bars.push(bar);
+      }
+
+      function fmt(n) {
+        return String(n === undefined || n === null ? 0 : n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      }
+
+      var KEY_LABEL = {
+        Space: '空格', Enter: '回车', Backspace: '退格', Tab: 'Tab', Escape: 'Esc',
+        CapsLock: 'Caps', ShiftLeft: 'L-Shift', ShiftRight: 'R-Shift',
+        ControlLeft: 'L-Ctrl', ControlRight: 'R-Ctrl', AltLeft: 'L-Alt', AltRight: 'R-Alt',
+        ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
+        Semicolon: ';', Equal: '=', Comma: ',', Minus: '-', Period: '.', Slash: '/',
+        Backquote: '\\u0060', BracketLeft: '[', Backslash: '\\\\', BracketRight: ']', Quote: "'"
+      };
+
+      function keyLabel(code) {
+        if (KEY_LABEL[code]) return KEY_LABEL[code];
+        if (/^Key[A-Z]$/.test(code)) return code.charAt(3);
+        if (/^Digit[0-9]$/.test(code)) return code.charAt(5);
+        if (/^Numpad[0-9]$/.test(code)) return 'Num' + code.charAt(6);
+        return code;
+      }
+
+      function render(d) {
+        if (!d) return;
+        var on = !!d.enabled;
+        section.setAttribute('data-on', on ? '1' : '0');
+        btnToggle.textContent = on ? '统计已开启' : '统计已关闭';
+        btnToggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+        elOff.hidden = on;
+
+        elToday.textContent = fmt(d.today);
+        elRate.textContent = fmt(d.rate);
+        elSession.textContent = fmt(d.session);
+        elTotal.textContent = fmt(d.total);
+
+        var hourly = d.hourly || [];
+        var max = 1;
+        for (var i = 0; i < hourly.length; i++) if (hourly[i] > max) max = hourly[i];
+        var nowHour = new Date().getHours();
+        for (var j = 0; j < bars.length; j++) {
+          var value = hourly[j] || 0;
+          var pct = value === 0 ? 0 : Math.max(6, Math.round((value / max) * 100));
+          bars[j].style.height = pct + '%';
+          if (j === nowHour) bars[j].className = 'now';
+          else bars[j].className = '';
+        }
+
+        var top = d.top || [];
+        if (!top.length) {
+          elTop.innerHTML = '<span class="kw-chip">还没有按键记录</span>';
+        } else {
+          var chips = [];
+          for (var k = 0; k < top.length && k < 6; k++) {
+            chips.push('<span class="kw-chip">' + keyLabel(top[k][0]) + ' <em>' + fmt(top[k][1]) + '</em></span>');
+          }
+          elTop.innerHTML = chips.join('');
+        }
+      }
+
+      function load() {
+        fetch('/stats', { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(render)
+          .catch(function () { });
+      }
+
+      btnToggle.addEventListener('click', function () {
+        var on = section.getAttribute('data-on') === '1';
+        fetch('/stats/settings?set=' + (on ? '0' : '1'), { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(render)
+          .catch(function () { });
+      });
+
+      btnReset.addEventListener('click', function () {
+        kwDialog({
+          title: '清零统计',
+          lines: ['今日、本次运行和累计的按键次数都会归零，这个操作不能撤销。'],
+          okText: '清零',
+          cancelText: '取消'
+        }).then(function (ok) {
+          if (!ok) return;
+          fetch('/stats/settings?reset=1', { cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(render)
+            .catch(function () { });
+        });
+      });
+
+      load();
+      setInterval(function () {
+        if (!document.hidden) load();
+      }, 1500);
+    })();
 
     render();
     connect();

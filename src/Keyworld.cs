@@ -104,7 +104,7 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.3.3";
+        const string AppVersion = "0.3.4";
         // 内置更新清单地址：改仓库时只改这一行
         const string DefaultManifestUrl = "https://cdn.jsdelivr.net/gh/chuYL666/keyworld-windows@main/update.json";
 
@@ -132,6 +132,17 @@ namespace Keyworld
         static int keyEventCount = 0;
         static int hookError = 0;
 
+        // ---- 按键统计 ----
+        static readonly object statsLock = new object();
+        static bool statsEnabled = true;
+        static long statTotal = 0;
+        static int statToday = 0;
+        static string statDate = "";
+        static int statSession = 0;
+        static readonly int[] statHourly = new int[24];
+        static readonly Dictionary<string, int> statKeys = new Dictionary<string, int>();
+        static readonly List<DateTime> statRecent = new List<DateTime>();
+
         static readonly List<Client> clients = new List<Client>();
         static readonly object clientLock = new object();
         static readonly Queue<string> outbox = new Queue<string>();
@@ -152,6 +163,16 @@ namespace Keyworld
 
             port = FindFreePort(8761);
             backgroundActive = LoadSetting("BackgroundAudio", true);
+
+            statsEnabled = LoadSetting("StatsEnabled", true);
+            string st = LoadStringSetting("StatsTotal", "0");
+            long tl;
+            if (long.TryParse(st, out tl) && tl >= 0) statTotal = tl;
+            statDate = LoadStringSetting("StatsDate", "");
+            string st2 = LoadStringSetting("StatsToday", "0");
+            int td;
+            if (int.TryParse(st2, out td) && td >= 0) statToday = td;
+            if (statDate != DateTime.Now.ToString("yyyy-MM-dd")) { statToday = 0; statDate = DateTime.Now.ToString("yyyy-MM-dd"); }
 
             audio.Profile = LoadStringSetting("SelectedProfile", "red");
             audio.Muted = LoadSetting("Muted", false);
@@ -489,6 +510,117 @@ namespace Keyworld
             int n = 0;
             foreach (char c in s) { if (char.IsDigit(c)) n = n * 10 + (c - '0'); else break; }
             return n;
+        }
+
+        static DateTime statLastSave = DateTime.MinValue;
+
+        static void CountKey(string code)
+        {
+            if (string.IsNullOrEmpty(code)) return;
+            string today = DateTime.Now.ToString("yyyy-MM-dd");
+            DateTime now = DateTime.Now;
+            bool save = false;
+            lock (statsLock)
+            {
+                if (!statsEnabled) return;
+                if (statDate != today)
+                {
+                    statDate = today;
+                    statToday = 0;
+                    Array.Clear(statHourly, 0, statHourly.Length);
+                }
+                statTotal++;
+                statToday++;
+                statSession++;
+                statHourly[now.Hour]++;
+                int c;
+                statKeys.TryGetValue(code, out c);
+                statKeys[code] = c + 1;
+                statRecent.Add(now);
+                if (statRecent.Count > 4000) statRecent.RemoveRange(0, 1000);
+                if ((now - statLastSave).TotalSeconds >= 5) { statLastSave = now; save = true; }
+            }
+            if (save) SaveStats();
+        }
+
+        static void SaveStats()
+        {
+            long total;
+            int today;
+            string date;
+            lock (statsLock)
+            {
+                total = statTotal;
+                today = statToday;
+                date = statDate;
+            }
+            SaveStringSetting("StatsTotal", total.ToString());
+            SaveStringSetting("StatsToday", today.ToString());
+            SaveStringSetting("StatsDate", date);
+        }
+
+        static void ResetStats()
+        {
+            lock (statsLock)
+            {
+                statTotal = 0;
+                statToday = 0;
+                statSession = 0;
+                Array.Clear(statHourly, 0, statHourly.Length);
+                statKeys.Clear();
+                statRecent.Clear();
+            }
+            SaveStats();
+        }
+
+        static string StatsJson()
+        {
+            bool enabled;
+            long total;
+            int today, session, rate;
+            int[] hourly = new int[24];
+            List<KeyValuePair<string, int>> top = new List<KeyValuePair<string, int>>();
+            lock (statsLock)
+            {
+                enabled = statsEnabled;
+                total = statTotal;
+                today = statToday;
+                session = statSession;
+                Array.Copy(statHourly, hourly, 24);
+                DateTime cut = DateTime.Now.AddSeconds(-60);
+                for (int i = statRecent.Count - 1; i >= 0; i--)
+                {
+                    if (statRecent[i] >= cut) continue;
+                    statRecent.RemoveRange(0, i + 1);
+                    break;
+                }
+                rate = statRecent.Count;
+                foreach (KeyValuePair<string, int> kv in statKeys) top.Add(kv);
+            }
+            top.Sort(delegate(KeyValuePair<string, int> a, KeyValuePair<string, int> b) { return b.Value.CompareTo(a.Value); });
+
+            StringBuilder sb = new StringBuilder();
+            sb.Append("{\"enabled\":").Append(enabled ? "true" : "false");
+            sb.Append(",\"total\":").Append(total);
+            sb.Append(",\"today\":").Append(today);
+            sb.Append(",\"session\":").Append(session);
+            sb.Append(",\"rate\":").Append(rate);
+            sb.Append(",\"date\":\"").Append(DateTime.Now.ToString("yyyy-MM-dd")).Append("\"");
+            sb.Append(",\"hourly\":[");
+            for (int i = 0; i < 24; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append(hourly[i]);
+            }
+            sb.Append("],\"top\":[");
+            int limit = Math.Min(8, top.Count);
+            for (int i = 0; i < limit; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append("[\"").Append(JsonEscape(top[i].Key)).Append("\",").Append(top[i].Value).Append(']');
+            }
+            sb.Append("]}");
+            return sb.ToString();
         }
 
         static string ResolveManifestUrl()
@@ -1047,6 +1179,32 @@ namespace Keyworld
                     return;
                 }
 
+                if (path == "/stats")
+                {
+                    WriteResponse(stream, "200 OK", "application/json; charset=utf-8",
+                        Encoding.UTF8.GetBytes(StatsJson()));
+                    connection.Close();
+                    return;
+                }
+
+                if (path == "/stats/settings")
+                {
+                    string target = parts[1];
+                    string set = QueryValue(target, "set");
+                    string reset = QueryValue(target, "reset");
+                    if (reset == "1") ResetStats();
+                    if (!string.IsNullOrEmpty(set))
+                    {
+                        bool on = set == "1" || set.Equals("true", StringComparison.OrdinalIgnoreCase);
+                        lock (statsLock) { statsEnabled = on; }
+                        SaveSetting("StatsEnabled", on);
+                    }
+                    WriteResponse(stream, "200 OK", "application/json; charset=utf-8",
+                        Encoding.UTF8.GetBytes(StatsJson()));
+                    connection.Close();
+                    return;
+                }
+
                 if (path == "/check-update")
                 {
                     WriteResponse(stream, "200 OK", "application/json; charset=utf-8",
@@ -1270,7 +1428,7 @@ namespace Keyworld
 
         static IntPtr HookProcImpl(int nCode, IntPtr wParam, IntPtr lParam)
         {
-            if (nCode >= 0 && backgroundActive)
+            if (nCode >= 0)
             {
                 int msg = wParam.ToInt32();
                 bool down = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
@@ -1282,15 +1440,20 @@ namespace Keyworld
                     if (code != null)
                     {
                         keyEventCount++;
-                        // 窗口在前台时由页面自己发声；其余情况由外壳直接输出到声卡，
-                        // 这样把窗口收进托盘后声音仍然在。
-                        if (!OwnWindowForeground())
+                        // 统计与后台音效开关无关，只要程序在跑就计数
+                        if (down) CountKey(code);
+                        if (backgroundActive)
                         {
-                            try { audio.Play(code, !down); } catch { }
-                        }
-                        else
-                        {
-                            Broadcast("{\"type\":\"key\",\"code\":\"" + code + "\",\"down\":" + (down ? "true" : "false") + "}");
+                            // 窗口在前台时由页面自己发声；其余情况由外壳直接输出到声卡，
+                            // 这样把窗口收进托盘后声音仍然在。
+                            if (!OwnWindowForeground())
+                            {
+                                try { audio.Play(code, !down); } catch { }
+                            }
+                            else
+                            {
+                                Broadcast("{\"type\":\"key\",\"code\":\"" + code + "\",\"down\":" + (down ? "true" : "false") + "}");
+                            }
                         }
                     }
                 }
@@ -1402,4 +1565,5 @@ namespace Keyworld
         }
     }
 }
+
 
