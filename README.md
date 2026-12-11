@@ -56,11 +56,19 @@ powershell -ExecutionPolicy Bypass -File build\build.ps1
 清单格式：
 
 ```json
-{"version":"0.3.4","url":"https://.../dist/Keyworld-Windows.zip","notes":"这次改了什么"}
+{"version":"0.3.6","url":"https://.../<提交号>/dist/Keyworld-Windows.zip","notes":"这次改了什么"}
 ```
 
-发版流程：改 `AppVersion` → 编译 → 打包 `dist/Keyworld-Windows.zip` → 改根目录
-`update.json` 的 `version` 和 `notes` → 提交。老版本点「检查更新」即可升级。
+`url` 一律写成**带提交号的固定地址**（例如
+`https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/<sha>/dist/Keyworld-Windows.zip`）。
+原因：`main` 分支上的大文件会被 GitHub 与加速线路缓存几分钟，刚推完立刻点更新会拿到上一版包；
+换成提交号后地址唯一、内容不可变，缓存就影响不到它。
+
+发版流程：
+
+1. 改 `AppVersion` → 编译 → 打包 `dist/Keyworld-Windows.zip` → 提交并推送，记下这次的提交号
+2. 把根目录 `update.json` 的 `version`、`notes` 写好，`url` 换成上一步提交号的固定地址
+3. 再提交推送一次。老版本点「检查更新」即可升级
 
 ## 声音来源与许可
 
