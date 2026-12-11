@@ -104,7 +104,7 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.3.5";
+        const string AppVersion = "0.3.6";
         // 内置更新清单地址（按顺序尝试，第一个通了就用它）
         static readonly string[] DefaultManifestUrls = new string[] {
             "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
@@ -155,6 +155,12 @@ namespace Keyworld
         [STAThread]
         static int Main(string[] args)
         {
+            // .NET Framework 默认只开 TLS 1.0，访问 GitHub 加速线路会握手失败
+            try
+            {
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768 | (SecurityProtocolType)192;
+            }
+            catch { }
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
             Program.baseDir = baseDir;
             appRoot = Path.Combine(baseDir, "app");
@@ -1581,5 +1587,6 @@ namespace Keyworld
         }
     }
 }
+
 
 

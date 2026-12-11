@@ -1,5 +1,5 @@
 {
-  "version": "0.3.5",
+  "version": "0.3.6",
   "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/dist/Keyworld-Windows.zip",
-  "notes": "更新源改为多线路自动选择（GitHub 加速优先，jsDelivr 兜底）；新增键盘使用统计面板。"
+  "notes": "更新源多线路 + TLS1.2 修复；新增键盘使用统计面板。"
 }
