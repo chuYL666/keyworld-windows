@@ -104,7 +104,7 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.4.0";
+        const string AppVersion = "0.4.1";
         // 内置更新清单地址（按顺序尝试，第一个通了就用它）
         static readonly string[] DefaultManifestUrls = new string[] {
             "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
@@ -134,6 +134,8 @@ namespace Keyworld
         static ToolStripMenuItem autostartItem;
         static volatile bool edgeGone = false;
         static int keyEventCount = 0;
+        static readonly Dictionary<string, DateTime> heldCodes = new Dictionary<string, DateTime>();
+        static readonly object heldLock = new object();
         static int hookError = 0;
 
         // ---- 按键统计 ----
@@ -869,6 +871,8 @@ namespace Keyworld
             readonly Dictionary<string, SoundPack> packs = new Dictionary<string, SoundPack>();
             readonly List<Voice> voices = new List<Voice>();
             readonly object voicesLock = new object();
+            // 已按音量缩放好的 PCM 缓冲，避免每次按键都重新做一遍逐采样运算
+            readonly Dictionary<string, byte[]> scaledCache = new Dictionary<string, byte[]>();
             public volatile string Profile = "red";
             public volatile bool Muted = false;
             public double Gain = 0.7;
@@ -1013,21 +1017,35 @@ namespace Keyworld
                 int byteLen = length * 2;
                 if (byteStart + byteLen > pack.Pcm.Length) return;
 
-                byte[] buffer = new byte[byteLen];
-                double gain = Gain;
-                for (int k = 0; k < byteLen; k += 2)
+                string cacheKey = Profile + "|" + code + "|" + (released ? 1 : 0) + "|" + ((int)Math.Round(Gain * 100)).ToString();
+                byte[] buffer = null;
+                lock (scaledCache)
                 {
-                    short sample = (short)(pack.Pcm[byteStart + k] | (pack.Pcm[byteStart + k + 1] << 8));
-                    int scaled = (int)(sample * gain);
-                    if (scaled > 32767) scaled = 32767;
-                    if (scaled < -32768) scaled = -32768;
-                    buffer[k] = (byte)(scaled & 0xFF);
-                    buffer[k + 1] = (byte)((scaled >> 8) & 0xFF);
+                    if (!scaledCache.TryGetValue(cacheKey, out buffer))
+                    {
+                        if (scaledCache.Count > 600) scaledCache.Clear();
+                        buffer = new byte[byteLen];
+                        double gain = Gain;
+                        for (int k = 0; k < byteLen; k += 2)
+                        {
+                            short sample = (short)(pack.Pcm[byteStart + k] | (pack.Pcm[byteStart + k + 1] << 8));
+                            int scaled = (int)(sample * gain);
+                            if (scaled > 32767) scaled = 32767;
+                            if (scaled < -32768) scaled = -32768;
+                            buffer[k] = (byte)(scaled & 0xFF);
+                            buffer[k + 1] = (byte)((scaled >> 8) & 0xFF);
+                        }
+                        scaledCache[cacheKey] = buffer;
+                    }
                 }
 
                 Voice voice;
                 lock (voicesLock)
                 {
+                    // 排队太多说明声音已经跟不上手速，宁可丢掉这一声，
+                    // 也别让它排到后面、松手了还在响。
+                    if (PendingCount() >= 4) return;   // 仍在持有 voicesLock，安全
+
                     voice = voices.Find(v => v.Free);
                     if (voice == null)
                     {
@@ -1060,9 +1078,22 @@ namespace Keyworld
                 PlayCount++;
             }
 
-            // 回收已播完的缓冲区
-            public void Sweep()
+            // 还没播完的缓冲区数量（调用方必须持有 voicesLock）
+            int PendingCount()
             {
+                int n = 0;
+                for (int i = 0; i < voices.Count; i++)
+                {
+                    Voice v = voices[i];
+                    if (v.Free) continue;
+                    WAVEHDR hdr = (WAVEHDR)Marshal.PtrToStructure(v.HdrPtr, typeof(WAVEHDR));
+                    if ((hdr.dwFlags & WHDR_DONE) == 0) n++;
+                }
+                return n;
+            }
+
+            // 回收已播完的缓冲区
+            public void Sweep()            {
                 if (!open) return;
                 lock (voicesLock)
                 {
@@ -1526,7 +1557,25 @@ namespace Keyworld
                         keyEventCount++;
                         // 统计与后台音效开关无关，只要程序在跑就计数
                         if (down) CountKey(code);
-                        if (backgroundActive)
+                        // 按住不放时系统会不断重复 keydown，重复事件不再发声，
+                        // 否则缓冲区排队会让声音越拖越晚，松手后还在响。
+                        bool repeat = false;
+                        lock (heldLock)
+                        {
+                            DateTime since;
+                            bool holding = heldCodes.TryGetValue(code, out since);
+                            if (down)
+                            {
+                                // 超过 3 秒没再接收到这个键的事件，就当作 keyup 丢了，重新算按下
+                                if (holding && (DateTime.UtcNow - since).TotalSeconds < 3) repeat = true;
+                                heldCodes[code] = DateTime.UtcNow;
+                            }
+                            else
+                            {
+                                heldCodes.Remove(code);
+                            }
+                        }
+                        if (!repeat && backgroundActive)
                         {
                             // 窗口在前台时由页面自己发声；其余情况由外壳直接输出到声卡，
                             // 这样把窗口收进托盘后声音仍然在。
@@ -1649,6 +1698,7 @@ namespace Keyworld
         }
     }
 }
+
 
 
 
