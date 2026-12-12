@@ -1,5 +1,5 @@
 {
-  "version": "0.3.7",
-  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/7ac02373ff188ba6b8cdd4ae5d839713ff34f29a/dist/Keyworld-Windows.zip",
-  "notes": "统计修复：小时分布与最常用键落盘，重启后不再清空；更新下载 TLS 1.2 修复。"
+  "version": "0.4.0",
+  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/6b1e474b010cb487eefd640eccbecc0e08f151d7/dist/Keyworld-Windows.zip",
+  "notes": "键盘摆平成正视；统计新增每个键的明细热力图；轴体列表可一键展开全部 41 套，并区分 PBT 版本。"
 }
