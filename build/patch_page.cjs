@@ -98,6 +98,31 @@ const shim = `
     }
     .kw-chip em { font-style: normal; font-weight: 600; color: #6c5ce7; }
     .kw-stats-off-hint { margin-top: 10px; font-size: 12px; color: #a29bbd; }
+
+    /* 把原版 3D 斜放的键盘彻底摆正成正视平铺 */
+    .board-viewport { overflow: hidden; }
+    .board-scene { perspective: none !important; }
+    .board-scene::before { transform: translate(0, 10px) !important; border-radius: 22px; }
+    .board, .key-row, .key, .keycap { transform-style: flat !important; }
+    .board { transform: none !important; box-shadow: inset 0 1px 0 #fff9, inset 0 0 0 4px #d8c9ea, 0 6px 14px rgba(70, 48, 110, 0.12) !important; }
+    .board::before, .board::after { display: none !important; }
+    .keycap { transform: none !important; }
+    .key { box-shadow: 0 1px 2px rgba(78, 52, 120, 0.18) !important; }
+
+    /* 每个键的明细：键位热力图 */
+    .kw-keys-title { margin-top: 18px; font-size: 12px; color: #8b85a3; }
+    .kw-keys { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
+    .kw-krow { display: flex; gap: 5px; }
+    .kw-kc {
+      flex: var(--w, 1) 1 0; min-width: 0; height: 32px;
+      display: flex; align-items: center; justify-content: center; gap: 4px;
+      border-radius: 7px; border: 1px solid #ece7fb; background: #f8f6ff;
+      font-size: 11px; color: #6b6386; font-variant-numeric: tabular-nums;
+      overflow: hidden; white-space: nowrap;
+      transition: background 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+    }
+    .kw-kc b { font-weight: 700; font-size: 12px; color: #4b3fa8; }
+    .kw-kc[data-n="0"] b { display: none; }
   </style>
   <script id="keyworld-win-bridge">
   (function () {
@@ -498,6 +523,9 @@ const shim = `
         '<div class="kw-hourly" id="kw-hourly" aria-label="今日每小时按键分布"></div>' +
         '<div class="kw-axis"><span>0 点</span><span>6 点</span><span>12 点</span><span>18 点</span><span>23 点</span></div>' +
         '<div class="kw-stats-foot"><span class="kw-foot-label">最常用</span><span id="kw-top"></span></div>' +
+        '<div class="kw-keys-title">每个键的明细（今日）</div>' +
+        '<div class="kw-keys" id="kw-keys"></div>' +
+        '<div class="kw-stats-foot" id="kw-extra" hidden><span class="kw-foot-label">其他键</span><span id="kw-extra-list"></span></div>' +
         '<div class="kw-stats-off-hint" id="kw-off-hint" hidden>统计已关闭，按键不再计数。</div>';
       host.parentNode.insertBefore(section, host);
 
@@ -521,6 +549,98 @@ const shim = `
 
       function fmt(n) {
         return String(n === undefined || n === null ? 0 : n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      }
+
+      // ---- 每个键的明细：按真实键位排一张键盘，每个键单独显示自己的次数 ----
+      var elKeys = document.getElementById('kw-keys');
+      var elExtra = document.getElementById('kw-extra');
+      var elExtraList = document.getElementById('kw-extra-list');
+      var cellByCode = {};
+
+      var ROWS = [
+        [['Backquote', '\u0060', 1], ['Digit1', '1', 1], ['Digit2', '2', 1], ['Digit3', '3', 1],
+         ['Digit4', '4', 1], ['Digit5', '5', 1], ['Digit6', '6', 1], ['Digit7', '7', 1],
+         ['Digit8', '8', 1], ['Digit9', '9', 1], ['Digit0', '0', 1], ['Minus', '-', 1],
+         ['Equal', '=', 1], ['Backspace', '退格', 2]],
+        [['Tab', 'Tab', 1.6], ['KeyQ', 'Q'], ['KeyW', 'W'], ['KeyE', 'E'], ['KeyR', 'R'],
+         ['KeyT', 'T'], ['KeyY', 'Y'], ['KeyU', 'U'], ['KeyI', 'I'], ['KeyO', 'O'],
+         ['KeyP', 'P'], ['BracketLeft', '[', 1], ['BracketRight', ']', 1], ['Backslash', '\\\\', 1.4]],
+        [['CapsLock', 'Caps', 1.9], ['KeyA', 'A'], ['KeyS', 'S'], ['KeyD', 'D'], ['KeyF', 'F'],
+         ['KeyG', 'G'], ['KeyH', 'H'], ['KeyJ', 'J'], ['KeyK', 'K'], ['KeyL', 'L'],
+         ['Semicolon', ';', 1], ['Quote', "'", 1], ['Enter', '回车', 2.1]],
+        [['ShiftLeft', 'Shift', 2.4], ['KeyZ', 'Z'], ['KeyX', 'X'], ['KeyC', 'C'], ['KeyV', 'V'],
+         ['KeyB', 'B'], ['KeyN', 'N'], ['KeyM', 'M'], ['Comma', ',', 1], ['Period', '.', 1],
+         ['Slash', '/', 1], ['ShiftRight', 'Shift', 2.4]],
+        [['ControlLeft', 'Ctrl', 1.3], ['MetaLeft', 'Win', 1.1], ['AltLeft', 'Alt', 1.1],
+         ['Space', '空格', 6], ['AltRight', 'Alt', 1.1], ['MetaRight', 'Win', 1.1],
+         ['ControlRight', 'Ctrl', 1.3]]
+      ];
+
+      for (var r = 0; r < ROWS.length; r++) {
+        var rowEl = document.createElement('div');
+        rowEl.className = 'kw-krow';
+        for (var c = 0; c < ROWS[r].length; c++) {
+          var spec = ROWS[r][c];
+          var cell = document.createElement('div');
+          cell.className = 'kw-kc';
+          cell.style.setProperty('--w', spec[2] || 1);
+          cell.setAttribute('data-n', '0');
+          cell.setAttribute('title', spec[0]);
+          cell.innerHTML = '<span>' + spec[1] + '</span><b>0</b>';
+          cellByCode[spec[0]] = cell;
+          rowEl.appendChild(cell);
+        }
+        elKeys.appendChild(rowEl);
+      }
+
+      function paintKeys(keys) {
+        var counts = {};
+        var max = 1;
+        for (var i = 0; i < keys.length; i++) {
+          counts[keys[i][0]] = keys[i][1];
+          if (keys[i][1] > max) max = keys[i][1];
+        }
+        var extras = [];
+        for (var code in counts) {
+          if (!Object.prototype.hasOwnProperty.call(counts, code)) continue;
+          var n = counts[code];
+          var cell = cellByCode[code];
+          if (!cell) {
+            if (n > 0) extras.push('<span class="kw-chip">' + keyLabel(code) + ' <em>' + fmt(n) + '</em></span>');
+            continue;
+          }
+          cell.setAttribute('data-n', n > 0 ? '1' : '0');
+          cell.querySelector('b').textContent = n;
+          if (n > 0) {
+            var ratio = n / max;
+            cell.setAttribute('data-hot', ratio > 0.6 ? '1' : '0');
+            cell.style.background = 'rgba(108, 92, 231, ' + (0.10 + 0.68 * ratio).toFixed(3) + ')';
+            cell.style.borderColor = 'rgba(108, 92, 231, ' + (0.16 + 0.45 * ratio).toFixed(3) + ')';
+            cell.style.color = ratio > 0.45 ? '#3b2f8a' : '';
+          } else {
+            cell.setAttribute('data-hot', '0');
+            cell.style.background = '';
+            cell.style.borderColor = '';
+            cell.style.color = '';
+          }
+        }
+        for (var code2 in cellByCode) {
+          if (Object.prototype.hasOwnProperty.call(counts, code2)) continue;
+          var c2 = cellByCode[code2];
+          c2.setAttribute('data-n', '0');
+          c2.setAttribute('data-hot', '0');
+          c2.querySelector('b').textContent = '0';
+          c2.style.background = '';
+          c2.style.borderColor = '';
+          c2.style.color = '';
+        }
+        if (extras.length) {
+          elExtraList.innerHTML = extras.join('');
+          elExtra.hidden = false;
+        } else {
+          elExtra.hidden = true;
+          elExtraList.innerHTML = '';
+        }
       }
 
       var KEY_LABEL = {
@@ -575,6 +695,8 @@ const shim = `
           }
           elTop.innerHTML = chips.join('');
         }
+
+        paintKeys(d.keys || d.top || []);
       }
 
       function load() {
@@ -622,3 +744,4 @@ const shim = `
 html = html.replace(/\s*<\/body>/, shim + '</body>');
 fs.writeFileSync(target, html);
 console.log('patched size', html.length);
+

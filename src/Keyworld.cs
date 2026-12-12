@@ -104,7 +104,7 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.3.7";
+        const string AppVersion = "0.3.9";
         // 内置更新清单地址（按顺序尝试，第一个通了就用它）
         static readonly string[] DefaultManifestUrls = new string[] {
             "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
@@ -692,6 +692,13 @@ namespace Keyworld
             sb.Append("],\"top\":[");
             int limit = Math.Min(8, top.Count);
             for (int i = 0; i < limit; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append("[\"").Append(JsonEscape(top[i].Key)).Append("\",").Append(top[i].Value).Append(']');
+            }
+            // 每个键单独的计数，前端画成键位热力图
+            sb.Append("],\"keys\":[");
+            for (int i = 0; i < top.Count; i++)
             {
                 if (i > 0) sb.Append(',');
                 sb.Append("[\"").Append(JsonEscape(top[i].Key)).Append("\",").Append(top[i].Value).Append(']');
@@ -1642,6 +1649,8 @@ namespace Keyworld
         }
     }
 }
+
+
 
 
 
