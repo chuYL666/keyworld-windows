@@ -104,7 +104,7 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.3.9";
+        const string AppVersion = "0.4.0";
         // 内置更新清单地址（按顺序尝试，第一个通了就用它）
         static readonly string[] DefaultManifestUrls = new string[] {
             "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
@@ -1649,6 +1649,7 @@ namespace Keyworld
         }
     }
 }
+
 
 
 

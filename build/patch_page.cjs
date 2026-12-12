@@ -110,7 +110,10 @@ const shim = `
     .key { box-shadow: 0 1px 2px rgba(78, 52, 120, 0.18) !important; }
 
     /* 每个键的明细：键位热力图 */
-    .kw-keys-title { margin-top: 18px; font-size: 12px; color: #8b85a3; }
+    /* 轴体列表：一键展开全部，避免以为漏了轴体 */
+    .switches.kw-all { display: flex; flex-wrap: wrap; overflow: visible; scroll-snap-type: none; }
+    .switches.kw-all .switch-card { flex: 1 1 250px; max-width: 320px; }
+    #kw-switch-all { flex: none; }    .kw-keys-title { margin-top: 18px; font-size: 12px; color: #8b85a3; }
     .kw-keys { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
     .kw-krow { display: flex; gap: 5px; }
     .kw-kc {
@@ -735,6 +738,41 @@ const shim = `
       }, 1500);
     })();
 
+    // ---- 轴体列表：展开/收起全部 ----
+    (function () {
+      var controls = document.querySelector('.switch-controls');
+      var switches = document.getElementById('switches');
+      if (!controls || !switches) return;
+
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'button';
+      btn.id = 'kw-switch-all';
+      btn.textContent = '全部';
+      btn.title = '一次显示全部轴体';
+      btn.setAttribute('aria-pressed', 'false');
+      controls.appendChild(btn);
+
+      var opened = false;
+      function apply() {
+        if (opened) switches.classList.add('kw-all');
+        else switches.classList.remove('kw-all');
+        btn.setAttribute('aria-pressed', opened ? 'true' : 'false');
+        btn.textContent = opened ? '收起' : '全部';
+        var prev = document.getElementById('switch-prev');
+        var next = document.getElementById('switch-next');
+        if (prev) prev.style.display = opened ? 'none' : '';
+        if (next) next.style.display = opened ? 'none' : '';
+      }
+      btn.addEventListener('click', function () {
+        opened = !opened;
+        apply();
+      });
+      // 搜索时保持当前展开状态
+      var q = document.getElementById('switch-query');
+      if (q) q.addEventListener('input', function () { if (opened) apply(); });
+    })();
+
     render();
     connect();
   })();
@@ -742,6 +780,46 @@ const shim = `
 `;
 
 html = html.replace(/\s*<\/body>/, shim + '</body>');
+
+// 把 PBT 键帽版本和内嵌清单里的同名轴体区分开，避免看起来像重复/漏项
+const startTag = html.indexOf('window.keyworldCatalog');
+if (startTag >= 0) {
+  try {
+    const open = html.indexOf('[', startTag);
+    let depth = 0, end = -1, inStr = false, quote = '', esc = false;
+    for (let i = open; i < html.length; i++) {
+      const ch = html[i];
+      if (inStr) {
+        if (esc) { esc = false; continue; }
+        if (ch === '\\') { esc = true; continue; }
+        if (ch === quote) inStr = false;
+        continue;
+      }
+      if (ch === '"' || ch === "'") { inStr = true; quote = ch; continue; }
+      if (ch === '[') depth++;
+      else if (ch === ']') { depth--; if (depth === 0) { end = i; break; } }
+    }
+    if (end > open) {
+      const raw = html.slice(open, end + 1);
+      const list = JSON.parse(raw);
+      let changed = 0;
+      const renamed = list.map((p) => {
+        if (/-pbt$/.test(p.id) && !/PBT/.test(p.name)) {
+          changed++;
+          return Object.assign({}, p, { name: p.name + ' PBT' });
+        }
+        return p;
+      });
+      if (changed) {
+        html = html.slice(0, open) + JSON.stringify(renamed) + html.slice(end + 1);
+        console.log('pbt renamed', changed);
+      }
+    }
+  } catch (e) {
+    console.log('pbt rename skipped:', e.message);
+  }
+}
+
 fs.writeFileSync(target, html);
 console.log('patched size', html.length);
 

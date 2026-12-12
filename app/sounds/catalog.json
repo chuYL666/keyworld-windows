@@ -61,7 +61,7 @@
   },
   {
     "id": "mx-black-pbt",
-    "name": "黑轴",
+    "name": "黑轴 PBT",
     "model": "CHERRY MX Black",
     "type": "线性轴",
     "edition": "PBT 键帽",
@@ -76,7 +76,7 @@
   },
   {
     "id": "mx-brown-pbt",
-    "name": "茶轴",
+    "name": "茶轴 PBT",
     "model": "CHERRY MX Brown",
     "type": "段落轴",
     "edition": "PBT 键帽",
@@ -91,7 +91,7 @@
   },
   {
     "id": "mx-blue-pbt",
-    "name": "青轴",
+    "name": "青轴 PBT",
     "model": "CHERRY MX Blue",
     "type": "有声段落轴",
     "edition": "PBT 键帽",
