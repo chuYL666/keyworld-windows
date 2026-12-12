@@ -1,5 +1,5 @@
 {
-  "version": "0.4.0",
-  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/6b1e474b010cb487eefd640eccbecc0e08f151d7/dist/Keyworld-Windows.zip",
-  "notes": "键盘摆平成正视；统计新增每个键的明细热力图；轴体列表可一键展开全部 41 套，并区分 PBT 版本。"
+  "version": "0.4.1",
+  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/07e0185cd501d96399705f00a53cea288fff6955/dist/Keyworld-Windows.zip",
+  "notes": "长按不再堆积声音：重复 keydown 只响一次，松手立刻停；按键音改用缓存，队列限流 4 条。"
 }
