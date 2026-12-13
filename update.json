@@ -1,5 +1,5 @@
 {
-  "version": "0.5.1",
-  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/56107e693234a4aa5772fed1ef9fb78c195c1dd1/dist/Keyworld-Windows.zip",
-  "notes": "修复点×收进托盘后没声音：关窗瞬间重开播放流并由外壳接管发声；播放流被系统挂起时自动恢复；托盘右键新增测试声音。"
+  "version": "0.6.2",
+  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/19db52ca9e52bba8a42d1dad0866be3596f6e74b/dist/Keyworld-Windows.zip",
+  "notes": "托盘左键/右键弹出卡片式面板：轴体、输出设备、今日/累计次数、后台音效、开机自启、测试声音、检查更新、打开界面、退出；卡片贴着任务栏右下角无缝弹出，去掉尖角；修复 200% 高分屏下文字重叠和圆角黑块。"
 }
