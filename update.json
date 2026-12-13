@@ -1,5 +1,5 @@
 {
-  "version": "0.4.2",
-  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/a0750f61c1caa41d616dffe69799dc3da14dd899/dist/Keyworld-Windows.zip",
-  "notes": "开机自启改为静默进托盘：启动项带 --tray，开机不弹窗口；老的启动项会自动补上参数。"
+  "version": "0.5.0",
+  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/7baf0e87634cac0576bbc560651f2cfc1be76345/dist/Keyworld-Windows.zip",
+  "notes": "修复后台突然没声音：程序跟随系统默认输出设备，插拔耳机/蓝牙音箱后自动重开播放流；新增输出设备选择与测试音。"
 }
