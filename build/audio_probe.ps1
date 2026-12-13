@@ -103,6 +103,12 @@ namespace AudioProbe
         int GetMute(out bool mute);
     }
 
+    [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IAudioMeterInformation
+    {
+        int GetPeakValue(out float peak);
+    }
+
     public static class Probe
     {
         public static string DefaultEndpointName(out string id)
@@ -156,7 +162,21 @@ namespace AudioProbe
                 catch { }
                 int state = 0;
                 try { ctl.GetState(out state); } catch { }
-                sb.AppendLine(string.Format("pid={0} name={1} vol={2:0.00} muted={3} state={4}", pid, name, vol, muted, state));
+                // 采样 1.2 秒的峰值电平：>0 说明真的有音频数据流进混音器
+                float peakMax = 0;
+                try
+                {
+                    IAudioMeterInformation meter = (IAudioMeterInformation)ctl;
+                    for (int k = 0; k < 60; k++)
+                    {
+                        float pk;
+                        if (meter.GetPeakValue(out pk) == 0 && pk > peakMax) peakMax = pk;
+                        System.Threading.Thread.Sleep(20);
+                    }
+                }
+                catch { }
+                sb.AppendLine(string.Format("pid={0} name={1} vol={2:0.00} muted={3} state={4} peak={5:0.000}",
+                    pid, name, vol, muted, state, peakMax));
             }
             return sb.ToString();
         }

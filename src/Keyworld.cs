@@ -104,7 +104,7 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.5.0";
+        const string AppVersion = "0.5.1";
         // 内置更新清单地址（按顺序尝试，第一个通了就用它）
         static readonly string[] DefaultManifestUrls = new string[] {
             "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
@@ -245,6 +245,10 @@ namespace Keyworld
                     if (!edgeGone)
                     {
                         edgeGone = true;
+                        // 窗口刚关掉：页面这条声音通道彻底没了，必须由外壳接管。
+                        // 外壳的播放流可能还是开机时打开的（设备早就换过），这里重新开一次，
+                        // 保证"点×收进托盘"和"一直挂在托盘"两条路走的是同一个设备。
+                        try { audio.Reopen("窗口关闭，外壳接管发声"); } catch { }
                         NotifyTray();
                     }
                 }
@@ -307,6 +311,20 @@ namespace Keyworld
                 autostartItem.Checked = GetAutostart();
             };
 
+            ToolStripMenuItem testItem = new ToolStripMenuItem("测试声音");
+            testItem.Click += delegate
+            {
+                if (!audio.Available) audio.EnsureOpen(44100);
+                audio.TestSound();
+                string dev = audio.DeviceName.Length > 0 ? audio.DeviceName : "(没有打开输出设备)";
+                try
+                {
+                    tray.ShowBalloonTip(2500, "Keyworld 测试声音",
+                        "正在通过「" + dev + "」发声。没听到就在界面里换一个输出设备。", ToolTipIcon.Info);
+                }
+                catch { }
+            };
+
             ToolStripMenuItem update = new ToolStripMenuItem("检查更新");
             update.Click += delegate { CheckUpdateFromTray(); };
 
@@ -315,6 +333,7 @@ namespace Keyworld
 
             menu.Items.Add(open);
             menu.Items.Add(autostartItem);
+            menu.Items.Add(testItem);
             menu.Items.Add(update);
             menu.Items.Add(quit);
             tray.ContextMenuStrip = menu;
@@ -1026,6 +1045,7 @@ namespace Keyworld
             public GCHandle DataHandle;
             public GCHandle HdrHandle;
             public bool Free;
+            public DateTime StartedUtc;
         }
 
         class SoundPack
@@ -1202,6 +1222,12 @@ namespace Keyworld
                     EnsureOpen(sampleRate);
                     if (!open) return;
                 }
+                // 播放流长时间闲置（窗口在前台时是页面在发声，外壳这条流一直没动）
+                // 可能被系统挂起：缓冲区永远不回到 DONE，队列堆满 4 条后就再也不出声了。
+                // 这里先探一下有没有卡住的缓冲区，卡住就重开设备。
+                bool stalled;
+                lock (voicesLock) { stalled = StalledLocked(1500); }
+                if (stalled) Reopen("播放流卡住，重新打开设备");
                 SoundPack pack = GetPack(Profile);
                 if (pack == null) return;
                 int[][] ranges;
@@ -1268,6 +1294,7 @@ namespace Keyworld
                     hdr.dwBufferLength = byteLen;
                     Marshal.StructureToPtr(hdr, voice.HdrPtr, false);
                     voice.Free = false;
+                    voice.StartedUtc = DateTime.UtcNow;
                     waveOutPrepareHeader(device, voice.HdrPtr, Marshal.SizeOf(typeof(WAVEHDR)));
                     int rc = waveOutWrite(device, voice.HdrPtr, Marshal.SizeOf(typeof(WAVEHDR)));
                     if (rc != 0)
@@ -1281,9 +1308,23 @@ namespace Keyworld
                 PlayCount++;
             }
 
-            // 还没播完的缓冲区数量（调用方必须持有 voicesLock）
-            int PendingCount()
+            // 有没有"写了但一直播不完"的缓冲区（调用方必须持有 voicesLock）
+            bool StalledLocked(int ms)
             {
+                DateTime now = DateTime.UtcNow;
+                for (int i = 0; i < voices.Count; i++)
+                {
+                    Voice v = voices[i];
+                    if (v.Free) continue;
+                    WAVEHDR hdr = (WAVEHDR)Marshal.PtrToStructure(v.HdrPtr, typeof(WAVEHDR));
+                    if ((hdr.dwFlags & WHDR_DONE) != 0) continue;
+                    if ((now - v.StartedUtc).TotalMilliseconds > ms) return true;
+                }
+                return false;
+            }
+
+            // 还没播完的缓冲区数量（调用方必须持有 voicesLock）
+            int PendingCount()            {
                 int n = 0;
                 for (int i = 0; i < voices.Count; i++)
                 {
@@ -1367,6 +1408,13 @@ namespace Keyworld
                 {
                     needReopen = false;
                     Reopen("写入失败，重新打开设备");
+                    return;
+                }
+                bool stalled;
+                lock (voicesLock) { stalled = StalledLocked(2000); }
+                if (stalled)
+                {
+                    Reopen("播放流卡住，重新打开设备");
                     return;
                 }
                 if (!open)
