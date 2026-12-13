@@ -1,5 +1,5 @@
 {
-  "version": "0.5.0",
-  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/7baf0e87634cac0576bbc560651f2cfc1be76345/dist/Keyworld-Windows.zip",
-  "notes": "修复后台突然没声音：程序跟随系统默认输出设备，插拔耳机/蓝牙音箱后自动重开播放流；新增输出设备选择与测试音。"
+  "version": "0.5.1",
+  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/56107e693234a4aa5772fed1ef9fb78c195c1dd1/dist/Keyworld-Windows.zip",
+  "notes": "修复点×收进托盘后没声音：关窗瞬间重开播放流并由外壳接管发声；播放流被系统挂起时自动恢复；托盘右键新增测试声音。"
 }
