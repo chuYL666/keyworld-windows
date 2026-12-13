@@ -1167,6 +1167,25 @@ if (profiles.red) {
     }
     .kw-kc b { font-weight: 700; font-size: 12px; color: #4b3fa8; }
     .kw-kc[data-n="0"] b { display: none; }
+
+    /* 输出设备一行 */
+    .kw-dev-row {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      margin-top: 12px; padding-top: 12px; border-top: 1px dashed #eae4ff;
+      font-size: 12px; color: #6b6386;
+    }
+    .kw-dev-row .kw-dev-label { font-weight: 600; color: #4b3fa8; }
+    .kw-dev-row select {
+      min-width: 13em; max-width: 17em; height: 28px; border-radius: 8px; border: 1px solid #e4dcff;
+      background: #f8f6ff; color: #4b3fa8; font-size: 12px; padding: 0 8px;
+    }
+    .kw-dev-row .kw-dev-btn {
+      height: 28px; padding: 0 12px; border-radius: 8px; border: 1px solid #d9cfff;
+      background: #fff; color: #5a4bc4; font-size: 12px; cursor: pointer;
+    }
+    .kw-dev-row .kw-dev-btn:hover { background: #f4f0ff; }
+    .kw-dev-row .kw-dev-now { color: #8a83a1; }
+    .kw-dev-row .kw-dev-now b { color: #4b3fa8; font-weight: 600; }
   </style>
   <script id="keyworld-win-bridge">
   (function () {
@@ -1255,6 +1274,84 @@ if (profiles.red) {
     }
     if (volumeInput) volumeInput.addEventListener('input', pushAudioSettings);
     if (soundBtn) soundBtn.addEventListener('click', function () { setTimeout(pushAudioSettings, 50); });
+
+    // ---- 输出设备：跟随系统默认 / 手动指定，附测试音 ----
+    var devSelect = null;
+    var devNow = null;
+    (function buildDeviceRow() {
+      var controls = document.querySelector('.monitor-controls');
+      if (!controls) return;
+      var row = document.createElement('div');
+      row.className = 'kw-dev-row';
+      var label = document.createElement('span');
+      label.className = 'kw-dev-label';
+      label.textContent = '输出设备';
+      devSelect = document.createElement('select');
+      devSelect.id = 'kw-dev-select';
+      var testBtn = document.createElement('button');
+      testBtn.type = 'button';
+      testBtn.className = 'kw-dev-btn';
+      testBtn.textContent = '测试';
+      devNow = document.createElement('span');
+      devNow.className = 'kw-dev-now';
+      row.appendChild(label);
+      row.appendChild(devSelect);
+      row.appendChild(testBtn);
+      row.appendChild(devNow);
+      controls.parentNode.insertBefore(row, controls.nextSibling);
+
+      function currentLabel(name) {
+        devNow.innerHTML = '当前：<b>' + (name || '未打开') + '</b>';
+      }
+
+      function load() {
+        devSelect.innerHTML = '<option value="-1">加载中…</option>';
+        fetch('/audio-devices', { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (!d || !d.devices) return;
+            devSelect.innerHTML = '';
+            d.devices.forEach(function (dev) {
+              var opt = document.createElement('option');
+              opt.value = String(dev.id);
+              opt.textContent = dev.id === -1 ? ('跟随系统默认（' + (d.default || '') + '）') : dev.name;
+              if (dev.id === d.current) opt.selected = true;
+              devSelect.appendChild(opt);
+            });
+            currentLabel(d.default);
+          })
+          .catch(function () { });
+      }
+      load();
+
+      devSelect.addEventListener('change', function () {
+        var id = devSelect.value;
+        fetch('/audio-device?set=' + encodeURIComponent(id), { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { if (d) currentLabel(d.device); })
+          .catch(function () { });
+      });
+
+      testBtn.addEventListener('click', function () {
+        devNow.textContent = '正在测试…';
+        fetch('/audio-test', { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (d && d.ok) currentLabel(d.device);
+            else devNow.textContent = '设备打不开：' + ((d && d.error) || '未知错误');
+          })
+          .catch(function () { devNow.textContent = '测试失败'; });
+      });
+
+      // 设备被系统换掉（插耳机、蓝牙音箱上线）时把名字同步过来
+      setInterval(function () {
+        if (document.hidden) return;
+        fetch('/diag', { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { if (d && d.device) currentLabel(d.device); })
+          .catch(function () { });
+      }, 5000);
+    })();
 
     // ---- 应用内弹窗（替代 alert / confirm，避免浏览器自带的地址栏标题）----
     function kwDialog(opts) {

@@ -104,7 +104,7 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.4.2";
+        const string AppVersion = "0.5.0";
         // 内置更新清单地址（按顺序尝试，第一个通了就用它）
         static readonly string[] DefaultManifestUrls = new string[] {
             "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
@@ -203,6 +203,9 @@ namespace Keyworld
             string vol = LoadStringSetting("Volume", "70");
             double parsed;
             if (double.TryParse(vol, out parsed) && parsed >= 0 && parsed <= 100) audio.Gain = parsed / 100.0;
+            int devIdx;
+            if (!int.TryParse(LoadStringSetting("AudioDevice", "-1"), out devIdx)) devIdx = WAVE_MAPPER;
+            audio.DeviceIndex = devIdx;
             audio.EnsureOpen(44100);
 
             Thread serverThread = new Thread(new ThreadStart(ServerLoop));
@@ -252,6 +255,12 @@ namespace Keyworld
             sweep.Interval = 120;
             sweep.Tick += delegate { try { audio.Sweep(); } catch { } };
             sweep.Start();
+
+            // 输出设备看门狗：插拔耳机 / 蓝牙音箱上下线后自动把播放流搬到新设备
+            System.Windows.Forms.Timer deviceWatch = new System.Windows.Forms.Timer();
+            deviceWatch.Interval = 1500;
+            deviceWatch.Tick += delegate { try { audio.WatchDevice(); } catch { } };
+            deviceWatch.Start();
 
             Application.Run(new ApplicationContext());
             Shutdown();
@@ -884,6 +893,129 @@ namespace Keyworld
         [DllImport("winmm.dll")]
         static extern int waveOutClose(IntPtr hwo);
 
+        [DllImport("winmm.dll")]
+        static extern int waveOutGetNumDevs();
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+        struct WAVEOUTCAPS
+        {
+            public short wMid;
+            public short wPid;
+            public int vDriverVersion;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+            public string szPname;
+            public int dwFormats;
+            public short wChannels;
+            public short wReserved1;
+            public int dwSupport;
+        }
+
+        [DllImport("winmm.dll", CharSet = CharSet.Auto)]
+        static extern int waveOutGetDevCaps(IntPtr uDeviceID, ref WAVEOUTCAPS caps, int cbCaps);
+
+        // ---- 系统默认输出设备（Core Audio）：用来判断"默认设备是否换人了" ----
+        [StructLayout(LayoutKind.Sequential)]
+        struct PROPERTYKEY
+        {
+            public Guid fmtid;
+            public int pid;
+        }
+
+        [StructLayout(LayoutKind.Explicit)]
+        struct PROPVARIANT
+        {
+            [FieldOffset(0)]
+            public short vt;
+            [FieldOffset(8)]
+            public IntPtr pointerValue;
+        }
+
+        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
+        class MMDeviceEnumeratorComObject { }
+
+        [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDeviceEnumerator
+        {
+            int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
+            int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice device);
+            int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice device);
+            int RegisterEndpointNotificationCallback(IntPtr client);
+            int UnregisterEndpointNotificationCallback(IntPtr client);
+        }
+
+        [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDevice
+        {
+            int Activate(ref Guid iid, int clsCtx, IntPtr activationParams,
+                [MarshalAs(UnmanagedType.IUnknown)] out object ppInterface);
+            int OpenPropertyStore(int stgmAccess, out IPropertyStore ppProperties);
+            int GetId([MarshalAs(UnmanagedType.LPWStr)] out string ppstrId);
+            int GetState(out int pdwState);
+        }
+
+        [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IPropertyStore
+        {
+            int GetCount(out int cProps);
+            int GetAt(int iProp, out PROPERTYKEY pkey);
+            int GetValue(ref PROPERTYKEY key, out PROPVARIANT pv);
+            int SetValue(ref PROPERTYKEY key, ref PROPVARIANT pv);
+            int Commit();
+        }
+
+        // 当前默认播放设备的 endpoint id，例如 {0.0.0.00000000}.{guid}
+        static string DefaultRenderId()
+        {
+            try
+            {
+                IMMDeviceEnumerator en = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+                IMMDevice dev;
+                if (en.GetDefaultAudioEndpoint(0, 0, out dev) != 0 || dev == null) return "";
+                string id;
+                dev.GetId(out id);
+                return id == null ? "" : id;
+            }
+            catch { return ""; }
+        }
+
+        // 把 endpoint id 翻成"扬声器 / 耳机 (Redmi TV Soundbar)"这种人话
+        static string EndpointFriendlyName(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return "";
+            try
+            {
+                int brace = id.LastIndexOf('{');
+                if (brace < 0) return "";
+                string guid = id.Substring(brace).Trim('{', '}');
+                using (RegistryKey key = Registry.LocalMachine.OpenSubKey(
+                    @"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\{" + guid + @"}\Properties"))
+                {
+                    if (key == null) return "";
+                    object name = key.GetValue("{a45c254e-df1c-4efd-8020-67d146a850e0},2");
+                    object desc = key.GetValue("{b3f8fa53-0004-438e-9003-51a46e139bfc},6");
+                    string n = name == null ? "" : Convert.ToString(name);
+                    string d = desc == null ? "" : Convert.ToString(desc);
+                    if (n.Length > 0 && d.Length > 0 && !n.Contains("(")) return n + " (" + d + ")";
+                    if (n.Length > 0) return n;
+                    return d;
+                }
+            }
+            catch { return ""; }
+        }
+
+        // 取设备名；id 传 -1 表示当前系统默认播放设备
+        static string WaveOutName(int id)
+        {
+            try
+            {
+                WAVEOUTCAPS caps = new WAVEOUTCAPS();
+                int rc = waveOutGetDevCaps((IntPtr)id, ref caps, Marshal.SizeOf(typeof(WAVEOUTCAPS)));
+                if (rc != 0 || string.IsNullOrEmpty(caps.szPname)) return "";
+                return caps.szPname.Trim();
+            }
+            catch { return ""; }
+        }
+
         const int WAVE_MAPPER = -1;
         const int WHDR_DONE = 0x00000001;
 
@@ -919,6 +1051,15 @@ namespace Keyworld
             public double Gain = 0.7;
             public int PlayCount = 0;
             public string LastError = "";
+            // 输出设备：-1 跟随系统默认；>=0 固定到该设备
+            public volatile int DeviceIndex = -1;
+            public volatile string DeviceName = "";
+            public volatile string LastEvent = "";
+            volatile bool needReopen = false;
+            // 打开时绑定的默认设备 id，用来判断系统默认设备有没有被换掉
+            string boundDefaultId = "";
+            string pendingDeviceId = "";
+            int pendingDeviceHits = 0;
 
             public bool Available { get { return open; } }
             public string DeviceError { get { return openError; } }
@@ -935,15 +1076,30 @@ namespace Keyworld
                 fmt.nBlockAlign = (short)(fmt.nChannels * fmt.wBitsPerSample / 8);
                 fmt.nAvgBytesPerSec = fmt.nSamplesPerSec * fmt.nBlockAlign;
                 fmt.cbSize = 0;
-                int rc = waveOutOpen(out device, WAVE_MAPPER, ref fmt, IntPtr.Zero, IntPtr.Zero, 0);
+                int want = DeviceIndex;
+                int rc = waveOutOpen(out device, want, ref fmt, IntPtr.Zero, IntPtr.Zero, 0);
+                if (rc != 0 && want != WAVE_MAPPER)
+                {
+                    // 指定的设备没了（耳机拔掉等），退回跟随系统默认
+                    LastEvent = "指定设备不可用（代码 " + rc + "），改为跟随系统默认";
+                    want = WAVE_MAPPER;
+                    DeviceIndex = WAVE_MAPPER;
+                    rc = waveOutOpen(out device, want, ref fmt, IntPtr.Zero, IntPtr.Zero, 0);
+                }
                 if (rc != 0)
                 {
                     openError = "waveOutOpen 失败，代码 " + rc;
                     open = false;
                     return;
                 }
+                openError = "";
                 open = true;
+                boundDefaultId = (want == WAVE_MAPPER) ? DefaultRenderId() : "";
+                DeviceName = (want == WAVE_MAPPER)
+                    ? (EndpointFriendlyName(boundDefaultId).Length > 0 ? EndpointFriendlyName(boundDefaultId) : "系统默认设备")
+                    : WaveOutName(want);
             }
+
 
             SoundPack GetPack(string profile)
             {
@@ -1040,7 +1196,12 @@ namespace Keyworld
 
             public void Play(string code, bool released)
             {
-                if (!open || Muted) return;
+                if (Muted) return;
+                if (!open)
+                {
+                    EnsureOpen(sampleRate);
+                    if (!open) return;
+                }
                 SoundPack pack = GetPack(Profile);
                 if (pack == null) return;
                 int[][] ranges;
@@ -1113,6 +1274,7 @@ namespace Keyworld
                     {
                         voice.Free = true;
                         LastError = "waveOutWrite 失败，代码 " + rc;
+                        needReopen = true;
                         return;
                     }
                 }
@@ -1159,6 +1321,108 @@ namespace Keyworld
                 open = false;
                 try { waveOutReset(device); } catch { }
                 try { waveOutClose(device); } catch { }
+                device = IntPtr.Zero;
+            }
+
+            // 彻底重开：清掉所有在排队的缓冲，重新打开设备。
+            // 插拔耳机、蓝牙音箱连上/断开、睡眠唤醒后都要走这一步，
+            // 否则 waveOut 会一直往旧设备写，声音就"消失"了。
+            public void Reopen(string why)
+            {
+                try
+                {
+                    lock (voicesLock)
+                    {
+                        open = false;
+                        if (device != IntPtr.Zero)
+                        {
+                            try { waveOutReset(device); } catch { }
+                            for (int i = 0; i < voices.Count; i++)
+                            {
+                                Voice v = voices[i];
+                                try { waveOutUnprepareHeader(device, v.HdrPtr, Marshal.SizeOf(typeof(WAVEHDR))); } catch { }
+                                if (v.DataHandle.IsAllocated) v.DataHandle.Free();
+                                if (v.HdrHandle.IsAllocated) v.HdrHandle.Free();
+                                v.Free = true;
+                            }
+                            voices.Clear();
+                            try { waveOutClose(device); } catch { }
+                            device = IntPtr.Zero;
+                        }
+                        scaledCache.Clear();
+                    }
+                }
+                catch { }
+                EnsureOpen(sampleRate);
+                pendingDeviceId = "";
+                pendingDeviceHits = 0;
+                LastEvent = why + " → " + (DeviceName.Length > 0 ? DeviceName : "(未打开)") +
+                    (open ? "" : " " + openError);
+            }
+
+            // 每 1.5 秒看一眼：系统默认设备换人了就跟着换，写失败也重开
+            public void WatchDevice()
+            {
+                if (needReopen)
+                {
+                    needReopen = false;
+                    Reopen("写入失败，重新打开设备");
+                    return;
+                }
+                if (!open)
+                {
+                    EnsureOpen(sampleRate);
+                    return;
+                }
+                if (DeviceIndex == WAVE_MAPPER)
+                {
+                    string now = DefaultRenderId();
+                    if (now.Length == 0) return;
+                    if (boundDefaultId.Length == 0)
+                    {
+                        // 开机时设备还没枚举出来，补记一下
+                        boundDefaultId = now;
+                        DeviceName = EndpointFriendlyName(now);
+                        return;
+                    }
+                    if (now == boundDefaultId)
+                    {
+                        pendingDeviceId = "";
+                        pendingDeviceHits = 0;
+                        return;
+                    }
+                    // 蓝牙音箱待机时系统默认设备会来回跳，连续两次都指同一个才跟着换，
+                    // 免得好好的播放流被反复重开
+                    if (now == pendingDeviceId) pendingDeviceHits++;
+                    else { pendingDeviceId = now; pendingDeviceHits = 1; }
+                    if (pendingDeviceHits >= 2) Reopen("默认输出设备已切换");
+                }
+            }
+
+            public static string DevicesJson(int current)
+            {
+                StringBuilder sb = new StringBuilder();
+                sb.Append("{\"current\":").Append(current).Append(",\"devices\":[");
+                sb.Append("{\"id\":-1,\"name\":\"跟随系统默认\"}");
+                int n = 0;
+                try { n = waveOutGetNumDevs(); } catch { n = 0; }
+                for (int i = 0; i < n; i++)
+                {
+                    string name = WaveOutName(i);
+                    if (name.Length == 0) continue;
+                    sb.Append(",{\"id\":").Append(i).Append(",\"name\":\"").Append(JsonEscape(name)).Append("\"}");
+                }
+                sb.Append("],\"default\":\"").Append(JsonEscape(EndpointFriendlyName(DefaultRenderId()))).Append("\"}");
+                return sb.ToString();
+            }
+
+            // 测试音：不受静音开关影响，用来确认当前设备真的能出声
+            public void TestSound()
+            {
+                bool oldMuted = Muted;
+                Muted = false;
+                try { Play("KeyA", false); }
+                finally { Muted = oldMuted; }
             }
         }
 
@@ -1249,6 +1513,9 @@ namespace Keyworld
                         ",\"audio\":" + (audio.Available ? "true" : "false") +
                         ",\"audioError\":\"" + JsonEscape(audio.DeviceError + audio.LastError) + "\"" +
                         ",\"plays\":" + audio.PlayCount +
+                        ",\"device\":\"" + JsonEscape(audio.DeviceName) + "\"" +
+                        ",\"deviceIndex\":" + audio.DeviceIndex +
+                        ",\"audioEvent\":\"" + JsonEscape(audio.LastEvent) + "\"" +
                         ",\"profile\":\"" + JsonEscape(audio.Profile) + "\"" +
                         ",\"version\":\"" + AppVersion + "\"}";
                     WriteResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json));
@@ -1303,6 +1570,47 @@ namespace Keyworld
                     }
                     WriteResponse(stream, "200 OK", "application/json; charset=utf-8",
                         Encoding.UTF8.GetBytes("{\"ok\":true}"));
+                    connection.Close();
+                    return;
+                }
+
+                if (path == "/audio-devices")
+                {
+                    WriteResponse(stream, "200 OK", "application/json; charset=utf-8",
+                        Encoding.UTF8.GetBytes(AudioEngine.DevicesJson(audio.DeviceIndex)));
+                    connection.Close();
+                    return;
+                }
+
+                if (path == "/audio-device")
+                {
+                    string target = parts[1];
+                    string set = QueryValue(target, "set");
+                    if (!string.IsNullOrEmpty(set))
+                    {
+                        int idx;
+                        if (int.TryParse(set, out idx) && idx >= -1 && idx < 64)
+                        {
+                            audio.DeviceIndex = idx;
+                            SaveStringSetting("AudioDevice", idx.ToString());
+                            audio.Reopen("手动切换输出设备");
+                        }
+                    }
+                    WriteResponse(stream, "200 OK", "application/json; charset=utf-8",
+                        Encoding.UTF8.GetBytes("{\"ok\":true,\"device\":\"" + JsonEscape(audio.DeviceName) +
+                        "\",\"index\":" + audio.DeviceIndex + "}"));
+                    connection.Close();
+                    return;
+                }
+
+                if (path == "/audio-test")
+                {
+                    if (!audio.Available) audio.EnsureOpen(44100);
+                    audio.TestSound();
+                    WriteResponse(stream, "200 OK", "application/json; charset=utf-8",
+                        Encoding.UTF8.GetBytes("{\"ok\":" + (audio.Available ? "true" : "false") +
+                        ",\"device\":\"" + JsonEscape(audio.DeviceName) + "\"" +
+                        ",\"error\":\"" + JsonEscape(audio.DeviceError + audio.LastError) + "\"}"));
                     connection.Close();
                     return;
                 }
