@@ -104,7 +104,7 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.4.1";
+        const string AppVersion = "0.4.2";
         // 内置更新清单地址（按顺序尝试，第一个通了就用它）
         static readonly string[] DefaultManifestUrls = new string[] {
             "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
@@ -133,6 +133,8 @@ namespace Keyworld
         static NotifyIcon tray;
         static ToolStripMenuItem autostartItem;
         static volatile bool edgeGone = false;
+        // 开机自启（带 --tray 参数）时不弹窗口，直接在托盘后台运行
+        static bool startHidden = false;
         static int keyEventCount = 0;
         static readonly Dictionary<string, DateTime> heldCodes = new Dictionary<string, DateTime>();
         static readonly object heldLock = new object();
@@ -165,6 +167,15 @@ namespace Keyworld
             catch { }
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
             Program.baseDir = baseDir;
+            foreach (string a in args)
+            {
+                if (a != null && (a.Trim().Equals("--tray", StringComparison.OrdinalIgnoreCase) ||
+                    a.Trim().Equals("-tray", StringComparison.OrdinalIgnoreCase) ||
+                    a.Trim().Equals("/tray", StringComparison.OrdinalIgnoreCase)))
+                {
+                    startHidden = true;
+                }
+            }
             appRoot = Path.Combine(baseDir, "app");
             if (!File.Exists(Path.Combine(appRoot, "index.html")))
             {
@@ -209,7 +220,17 @@ namespace Keyworld
 
             InitTray();
 
-            LaunchWindow();
+            EnsureAutostartArg();
+
+            if (startHidden)
+            {
+                // 开机自启：只在托盘跑，不弹窗口；点托盘图标才打开界面
+                try { tray.ShowBalloonTip(2500, "Keyworld", "已在托盘后台运行，双击图标打开界面。", ToolTipIcon.Info); } catch { }
+            }
+            else
+            {
+                LaunchWindow();
+            }
 
             System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
             timer.Interval = 400;
@@ -439,13 +460,33 @@ namespace Keyworld
                 if (on)
                 {
                     string exe = Assembly.GetEntryAssembly().Location;
-                    key.SetValue("Keyworld", "\"" + exe + "\"");
+                    // 带 --tray：开机时静默进托盘，不弹窗口
+                    key.SetValue("Keyworld", "\"" + exe + "\" --tray");
                 }
                 else if (key.GetValue("Keyworld") != null)
                 {
                     key.DeleteValue("Keyworld");
                 }
             }
+        }
+
+        // 老的注册表值是裸路径，没有 --tray，会导致开机弹窗；启动时补上
+        static void EnsureAutostartArg()
+        {
+            try
+            {
+                using (RegistryKey key = RunKey)
+                {
+                    if (key == null) return;
+                    object v = key.GetValue("Keyworld");
+                    if (v == null) return;
+                    string cmd = Convert.ToString(v);
+                    if (cmd.IndexOf("--tray", StringComparison.OrdinalIgnoreCase) >= 0) return;
+                    // 已带引号的路径后面直接补参数即可
+                    key.SetValue("Keyworld", cmd.TrimEnd() + " --tray");
+                }
+            }
+            catch { }
         }
 
         // ---------------- update ----------------
