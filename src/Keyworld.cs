@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -104,7 +105,7 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.5.1";
+        const string AppVersion = "0.6.0";
         // 内置更新清单地址（按顺序尝试，第一个通了就用它）
         static readonly string[] DefaultManifestUrls = new string[] {
             "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
@@ -239,6 +240,11 @@ namespace Keyworld
             timer.Interval = 400;
             timer.Tick += delegate
             {
+                if (bubbleRequested)
+                {
+                    bubbleRequested = false;
+                    try { ShowTrayBubble(); } catch { }
+                }
                 if (edgeProcess != null && edgeProcess.HasExited)
                 {
                     edgeProcess = null;
@@ -338,6 +344,230 @@ namespace Keyworld
             menu.Items.Add(quit);
             tray.ContextMenuStrip = menu;
             tray.DoubleClick += delegate { RestoreWindow(); };
+            // 左键单击托盘：弹出自绘的气泡小窗（不是系统菜单，也不是浏览器页面）
+            tray.MouseClick += delegate(object sender, MouseEventArgs e)
+            {
+                if (e.Button == MouseButtons.Left) ShowTrayBubble();
+            };
+        }
+
+        // ---------------- 托盘气泡窗口 ----------------
+
+        static Form bubbleForm = null;
+        static volatile bool bubbleRequested = false;
+        static string bubbleShotPath = null;
+        static Dictionary<string, string> catalogNames = null;
+
+        // 把轴体 id 翻成「青轴 CHERRY MX Blue」
+        static string ProfileLabel(string id)
+        {
+            if (catalogNames == null)
+            {
+                Dictionary<string, string> map = new Dictionary<string, string>();
+                try
+                {
+                    string json = File.ReadAllText(Path.Combine(appRoot, "sounds", "catalog.json"), Encoding.UTF8);
+                    int i = 0;
+                    while (true)
+                    {
+                        int at = json.IndexOf("\"id\"", i, StringComparison.Ordinal);
+                        if (at < 0) break;
+                        string sid = JsonField(json, at, "id");
+                        string sname = JsonField(json, at, "name");
+                        string smodel = JsonField(json, at, "model");
+                        if (!string.IsNullOrEmpty(sid) && !map.ContainsKey(sid))
+                        {
+                            string label = sname;
+                            if (!string.IsNullOrEmpty(smodel)) label = (label.Length > 0 ? label + " " : "") + smodel;
+                            map[sid] = label.Length > 0 ? label : sid;
+                        }
+                        i = at + 4;
+                    }
+                }
+                catch { }
+                catalogNames = map;
+            }
+            string found;
+            if (catalogNames.TryGetValue(id, out found)) return found;
+            return id;
+        }
+
+        static string JsonField(string json, int from, string key)
+        {
+            int k = json.IndexOf("\"" + key + "\"", from, StringComparison.Ordinal);
+            if (k < 0) return "";
+            int colon = json.IndexOf(':', k);
+            if (colon < 0) return "";
+            int q1 = json.IndexOf('"', colon);
+            if (q1 < 0) return "";
+            int q2 = json.IndexOf('"', q1 + 1);
+            if (q2 < 0) return "";
+            return json.Substring(q1 + 1, q2 - q1 - 1);
+        }
+
+        static void ShowTrayBubble()
+        {
+            if (bubbleForm != null && bubbleForm.Visible)
+            {
+                bubbleForm.Close();
+                bubbleForm = null;
+                return;
+            }
+
+            int w = 316;
+            int h = 268;
+            Form f = new Form();
+            bubbleForm = f;
+            f.FormBorderStyle = FormBorderStyle.None;
+            f.ShowInTaskbar = false;
+            f.TopMost = true;
+            f.StartPosition = FormStartPosition.Manual;
+            f.BackColor = Color.White;
+            f.Size = new Size(w, h);
+            f.Font = new Font("Microsoft YaHei UI", 9f);
+            f.Padding = new Padding(1);
+            f.Deactivate += delegate { try { f.Close(); } catch { } };
+
+            Rectangle area = Screen.PrimaryScreen.WorkingArea;
+            f.Location = new Point(area.Right - w - 12, area.Bottom - h - 12);
+
+            Panel card = new Panel();
+            card.Dock = DockStyle.Fill;
+            card.BackColor = Color.FromArgb(250, 248, 255);
+            f.Controls.Add(card);
+
+            Label title = new Label();
+            title.Text = "Keyworld";
+            title.Font = new Font("Microsoft YaHei UI", 12f, FontStyle.Bold);
+            title.ForeColor = Color.FromArgb(75, 63, 168);
+            title.SetBounds(18, 14, 150, 26);
+            card.Controls.Add(title);
+
+            Label ver = new Label();
+            ver.Text = "v" + AppVersion;
+            ver.ForeColor = Color.FromArgb(150, 143, 175);
+            ver.TextAlign = ContentAlignment.MiddleRight;
+            ver.SetBounds(w - 90, 18, 66, 20);
+            card.Controls.Add(ver);
+
+            Label sw = new Label();
+            sw.Text = "轴体  " + ProfileLabel(audio.Profile);
+            sw.ForeColor = Color.FromArgb(70, 64, 96);
+            sw.SetBounds(18, 44, w - 36, 20);
+            card.Controls.Add(sw);
+
+            Label devLabel = new Label();
+            devLabel.Text = "输出  " + (audio.DeviceName.Length > 0 ? audio.DeviceName : "未打开");
+            devLabel.ForeColor = Color.FromArgb(138, 131, 161);
+            devLabel.AutoEllipsis = true;
+            devLabel.SetBounds(18, 66, w - 36, 20);
+            card.Controls.Add(devLabel);
+
+            Label stat = new Label();
+            stat.Text = "今日 " + statToday + " 次 · 累计 " + statTotal + " 次";
+            stat.ForeColor = Color.FromArgb(138, 131, 161);
+            stat.SetBounds(18, 88, w - 36, 20);
+            card.Controls.Add(stat);
+
+            Panel line = new Panel();
+            line.BackColor = Color.FromArgb(233, 227, 250);
+            line.SetBounds(16, 114, w - 32, 1);
+            card.Controls.Add(line);
+
+            Button bgBtn = new Button();
+            bgBtn.FlatStyle = FlatStyle.Flat;
+            bgBtn.FlatAppearance.BorderColor = Color.FromArgb(217, 207, 255);
+            bgBtn.BackColor = Color.White;
+            bgBtn.ForeColor = Color.FromArgb(90, 75, 196);
+            bgBtn.Text = backgroundActive ? "后台音效：开" : "后台音效：关";
+            bgBtn.SetBounds(18, 126, 132, 32);
+            bgBtn.Click += delegate
+            {
+                backgroundActive = !backgroundActive;
+                SaveSetting("BackgroundAudio", backgroundActive);
+                BroadcastState();
+                bgBtn.Text = backgroundActive ? "后台音效：开" : "后台音效：关";
+            };
+            card.Controls.Add(bgBtn);
+
+            Button testBtn = new Button();
+            testBtn.FlatStyle = FlatStyle.Flat;
+            testBtn.FlatAppearance.BorderColor = Color.FromArgb(217, 207, 255);
+            testBtn.BackColor = Color.White;
+            testBtn.ForeColor = Color.FromArgb(90, 75, 196);
+            testBtn.Text = "测试声音";
+            testBtn.SetBounds(w - 150, 126, 132, 32);
+            testBtn.Click += delegate
+            {
+                if (!audio.Available) audio.EnsureOpen(44100);
+                audio.TestSound();
+                devLabel.Text = "输出  " + (audio.DeviceName.Length > 0 ? audio.DeviceName : "未打开");
+            };
+            card.Controls.Add(testBtn);
+
+            Button openBtn = new Button();
+            openBtn.FlatStyle = FlatStyle.Flat;
+            openBtn.FlatAppearance.BorderColor = Color.FromArgb(217, 207, 255);
+            openBtn.BackColor = Color.White;
+            openBtn.ForeColor = Color.FromArgb(90, 75, 196);
+            openBtn.Text = "打开界面";
+            openBtn.SetBounds(18, 170, 132, 32);
+            openBtn.Click += delegate { f.Close(); RestoreWindow(); };
+            card.Controls.Add(openBtn);
+
+            Button quitBtn = new Button();
+            quitBtn.FlatStyle = FlatStyle.Flat;
+            quitBtn.FlatAppearance.BorderColor = Color.FromArgb(240, 214, 222);
+            quitBtn.BackColor = Color.White;
+            quitBtn.ForeColor = Color.FromArgb(160, 70, 92);
+            quitBtn.Text = "退出";
+            quitBtn.SetBounds(w - 150, 170, 132, 32);
+            quitBtn.Click += delegate { Shutdown(); };
+            card.Controls.Add(quitBtn);
+
+            Label foot = new Label();
+            foot.Text = "右键托盘图标可打开完整菜单";
+            foot.ForeColor = Color.FromArgb(170, 164, 190);
+            foot.TextAlign = ContentAlignment.MiddleCenter;
+            foot.SetBounds(0, h - 40, w, 20);
+            card.Controls.Add(foot);
+
+            // 圆角
+            GraphicsPath path = new GraphicsPath();
+            int r = 12;
+            path.AddArc(0, 0, r * 2, r * 2, 180, 90);
+            path.AddArc(w - r * 2 - 2, 0, r * 2, r * 2, 270, 90);
+            path.AddArc(w - r * 2 - 2, h - r * 2 - 2, r * 2, r * 2, 0, 90);
+            path.AddArc(0, h - r * 2 - 2, r * 2, r * 2, 90, 90);
+            path.CloseFigure();
+            f.Region = new Region(path);
+
+            f.Paint += delegate(object sender, PaintEventArgs e)
+            {
+                using (Pen p = new Pen(Color.FromArgb(214, 205, 245)))
+                {
+                    e.Graphics.DrawRectangle(p, 0, 0, f.Width - 1, f.Height - 1);
+                }
+            };
+
+            f.Show();
+            f.Activate();
+
+            if (bubbleShotPath != null)
+            {
+                string target = bubbleShotPath;
+                bubbleShotPath = null;
+                try
+                {
+                    f.Refresh();
+                    using (Bitmap shot = new Bitmap(f.Width, f.Height))
+                    {
+                        f.DrawToBitmap(shot, new Rectangle(0, 0, f.Width, f.Height));
+                        shot.Save(target, System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                }
+                catch { }
+            }
         }
 
         static void RestoreWindow()
@@ -1616,6 +1846,19 @@ namespace Keyworld
                             audio.Profile = val;
                         }
                     }
+                    WriteResponse(stream, "200 OK", "application/json; charset=utf-8",
+                        Encoding.UTF8.GetBytes("{\"ok\":true}"));
+                    connection.Close();
+                    return;
+                }
+
+                if (path == "/bubble")
+                {
+                    // 托盘气泡窗口（左键点托盘图标就是它），也给自动化测试直接唤起；
+                    // ?shot=1 时顺带把它渲染成 bubble_shot.png，方便截图检查
+                    if (QueryValue(parts[1], "shot") == "1")
+                        bubbleShotPath = Path.Combine(baseDir, "bubble_shot.png");
+                    bubbleRequested = true;
                     WriteResponse(stream, "200 OK", "application/json; charset=utf-8",
                         Encoding.UTF8.GetBytes("{\"ok\":true}"));
                     connection.Close();
