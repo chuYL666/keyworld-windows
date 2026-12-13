@@ -660,8 +660,7 @@ namespace Keyworld
 
             int w = Sc(352);
             int cardH = Sc(312);
-            int tail = Sc(14);
-            int h = cardH + tail;
+            int h = cardH;
 
             BubbleForm f = new BubbleForm();
             f.Scale = uiScale;
@@ -676,10 +675,10 @@ namespace Keyworld
             f.Deactivate += delegate { try { f.Close(); } catch { } };
 
             Rectangle area = Screen.PrimaryScreen.WorkingArea;
-            // 紧贴任务栏弹出：尾巴几乎压在任务栏上沿
-            f.Location = new Point(area.Right - w - Sc(4), area.Bottom - cardH - Sc(2));
+            // 无缝贴边：卡片右下角正好压在任务栏上沿和屏幕右沿
+            f.Location = new Point(area.Right - w, area.Bottom - h);
 
-            f.CardPath = BubbleCardPath(w, cardH, h, Sc(18));
+            f.CardPath = RoundRectPath(new Rectangle(0, 0, w - 1, h - 1), Sc(18));
             f.Region = new Region(f.CardPath);
 
             // ---- 三行信息 ----
