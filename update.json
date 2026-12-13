@@ -1,5 +1,5 @@
 {
-  "version": "0.4.1",
-  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/07e0185cd501d96399705f00a53cea288fff6955/dist/Keyworld-Windows.zip",
-  "notes": "长按不再堆积声音：重复 keydown 只响一次，松手立刻停；按键音改用缓存，队列限流 4 条。"
+  "version": "0.4.2",
+  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/a0750f61c1caa41d616dffe69799dc3da14dd899/dist/Keyworld-Windows.zip",
+  "notes": "开机自启改为静默进托盘：启动项带 --tray，开机不弹窗口；老的启动项会自动补上参数。"
 }
