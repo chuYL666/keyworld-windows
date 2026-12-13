@@ -1,0 +1,66 @@
+        // 自绘卡片：白底 + 顶部紫色渐变 + 圆角 + 尖角（气泡样式），按 DPI 等比缩放
+        class BubbleForm : Form
+        {
+            public GraphicsPath CardPath;
+            public Font TitleFont;
+            public Font SubFont;
+            public Font VersionFont;
+            public float Scale = 1f;
+
+            public int S(int v) { return (int)Math.Round(v * Scale); }
+
+            public BubbleForm()
+            {
+                SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint |
+                    ControlStyles.UserPaint, true);
+                AutoScaleMode = AutoScaleMode.None;
+                TitleFont = new Font("Microsoft YaHei UI", 14f, FontStyle.Bold);
+                SubFont = new Font("Microsoft YaHei UI", 8f);
+                VersionFont = new Font("Microsoft YaHei UI", 8f, FontStyle.Bold);
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                if (CardPath == null) return;
+
+                using (SolidBrush white = new SolidBrush(Color.FromArgb(253, 252, 255)))
+                {
+                    g.FillPath(white, CardPath);
+                }
+
+                int headH = S(66);
+                Rectangle header = new Rectangle(0, 0, Width, headH);
+                using (GraphicsPath hp = TopRoundedPath(new Rectangle(0, 0, Width - 1, headH), S(18)))
+                {
+                    using (LinearGradientBrush brush = new LinearGradientBrush(header,
+                        Color.FromArgb(112, 86, 238), Color.FromArgb(160, 130, 255), 20f))
+                    {
+                        g.FillPath(brush, hp);
+                    }
+                }
+
+                using (SolidBrush t = new SolidBrush(Color.White))
+                {
+                    g.DrawString("Keyworld", TitleFont, t, S(20), S(12));
+                }
+                using (SolidBrush s = new SolidBrush(Color.FromArgb(226, 219, 255)))
+                {
+                    g.DrawString("机械轴实录 · 键盘声音实验室", SubFont, s, S(21), S(42));
+                }
+
+                Rectangle pill = new Rectangle(Width - S(78), S(16), S(58), S(22));
+                using (GraphicsPath pp = RoundRectPath(pill, S(11)))
+                {
+                    using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 255, 255, 255))) g.FillPath(b, pp);
+                }
+                TextRenderer.DrawText(g, "v" + AppVersion, VersionFont, pill, Color.White,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+
+                using (Pen pen = new Pen(Color.FromArgb(214, 204, 246)))
+                {
+                    g.DrawPath(pen, CardPath);
+                }
+            }
+        }

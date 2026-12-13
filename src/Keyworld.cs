@@ -427,6 +427,7 @@ namespace Keyworld
             public Color BorderColor = Color.FromArgb(224, 215, 252);
             public Color Fg = Color.FromArgb(86, 71, 186);
             public bool Primary = false;
+            public int Radius = 15;
             bool hover = false;
 
             public PillButton()
@@ -447,8 +448,13 @@ namespace Keyworld
             protected override void OnPaint(PaintEventArgs e)
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                // 先把卡片底色铺满，否则圆角外面会透出黑块
+                using (SolidBrush card = new SolidBrush(Color.FromArgb(253, 252, 255)))
+                {
+                    e.Graphics.FillRectangle(card, ClientRectangle);
+                }
                 Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
-                using (GraphicsPath p = RoundRectPath(r, 15))
+                using (GraphicsPath p = RoundRectPath(r, Radius))
                 {
                     if (Primary)
                     {
@@ -474,18 +480,93 @@ namespace Keyworld
             }
         }
 
-        // 自绘卡片：白底 + 顶部紫色渐变 + 圆角 + 尖角
+        // 深色菜单行：圆形图标 + 文字 + 右侧状态
+        class MenuRow : Control
+        {
+            public string Glyph = "";
+            public string Value = "";
+            public bool Danger = false;
+            public Color Accent = Color.FromArgb(160, 160, 168);
+            bool hover = false;
+
+            public MenuRow()
+            {
+                SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                    ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor, true);
+                BackColor = Color.Transparent;
+                Cursor = Cursors.Hand;
+                Height = 44;
+                Font = new Font("Microsoft YaHei UI", 10.5f);
+            }
+
+            protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+            protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+
+            public void Refresh2() { Invalidate(); }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
+                if (hover)
+                {
+                    using (GraphicsPath hp = RoundRectPath(r, 12))
+                    using (SolidBrush b = new SolidBrush(Color.FromArgb(62, 62, 66)))
+                    {
+                        g.FillPath(b, hp);
+                    }
+                }
+
+                int c = 26;
+                Rectangle circle = new Rectangle(12, (Height - c) / 2, c, c);
+                using (SolidBrush cb = new SolidBrush(Danger ? Color.FromArgb(84, 44, 48) : Color.FromArgb(70, 70, 76)))
+                using (GraphicsPath cp = RoundRectPath(circle, c / 2))
+                {
+                    g.FillPath(cb, cp);
+                }
+                using (Font gf = new Font("Segoe UI Symbol", 10f))
+                {
+                    TextRenderer.DrawText(g, Glyph, gf, circle,
+                        Danger ? Color.FromArgb(255, 150, 150) : Color.FromArgb(232, 232, 238),
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                }
+
+                Rectangle textRect = new Rectangle(50, 0, Width - 50 - 62, Height);
+                TextRenderer.DrawText(g, Text, Font, textRect,
+                    Danger ? Color.FromArgb(255, 138, 138) : Color.FromArgb(242, 242, 246),
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
+
+                if (Value.Length > 0)
+                {
+                    Rectangle vr = new Rectangle(Width - 66, 0, 54, Height);
+                    using (Font vf = new Font("Microsoft YaHei UI", 8.5f))
+                    {
+                        TextRenderer.DrawText(g, Value, vf, vr, Accent,
+                            TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                    }
+                }
+            }
+        }
+
+        // 深色圆角菜单卡片
+        // 自绘卡片：白底 + 顶部紫色渐变 + 圆角 + 尖角（气泡样式）
+        // 自绘卡片：白底 + 顶部紫色渐变 + 圆角 + 尖角（气泡样式），按 DPI 等比缩放
         class BubbleForm : Form
         {
             public GraphicsPath CardPath;
             public Font TitleFont;
             public Font SubFont;
             public Font VersionFont;
+            public float Scale = 1f;
+
+            public int S(int v) { return (int)Math.Round(v * Scale); }
 
             public BubbleForm()
             {
                 SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint |
                     ControlStyles.UserPaint, true);
+                AutoScaleMode = AutoScaleMode.None;
                 TitleFont = new Font("Microsoft YaHei UI", 14f, FontStyle.Bold);
                 SubFont = new Font("Microsoft YaHei UI", 8f);
                 VersionFont = new Font("Microsoft YaHei UI", 8f, FontStyle.Bold);
@@ -495,7 +576,6 @@ namespace Keyworld
             {
                 Graphics g = e.Graphics;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                g.Clear(Color.FromArgb(246, 243, 255));
                 if (CardPath == null) return;
 
                 using (SolidBrush white = new SolidBrush(Color.FromArgb(253, 252, 255)))
@@ -503,8 +583,9 @@ namespace Keyworld
                     g.FillPath(white, CardPath);
                 }
 
-                Rectangle header = new Rectangle(0, 0, Width, 66);
-                using (GraphicsPath hp = TopRoundedPath(new Rectangle(0, 0, Width - 1, 66), 18))
+                int headH = S(66);
+                Rectangle header = new Rectangle(0, 0, Width, headH);
+                using (GraphicsPath hp = TopRoundedPath(new Rectangle(0, 0, Width - 1, headH), S(18)))
                 {
                     using (LinearGradientBrush brush = new LinearGradientBrush(header,
                         Color.FromArgb(112, 86, 238), Color.FromArgb(160, 130, 255), 20f))
@@ -515,24 +596,20 @@ namespace Keyworld
 
                 using (SolidBrush t = new SolidBrush(Color.White))
                 {
-                    g.DrawString("Keyworld", TitleFont, t, 20f, 12f);
+                    g.DrawString("Keyworld", TitleFont, t, S(20), S(12));
                 }
                 using (SolidBrush s = new SolidBrush(Color.FromArgb(226, 219, 255)))
                 {
-                    g.DrawString("机械轴实录 · 键盘声音实验室", SubFont, s, 21f, 42f);
+                    g.DrawString("机械轴实录 · 键盘声音实验室", SubFont, s, S(21), S(42));
                 }
 
-                // 版本小胶囊
-                Rectangle pill = new Rectangle(Width - 78, 16, 58, 22);
-                using (GraphicsPath pp = RoundRectPath(pill, 11))
+                Rectangle pill = new Rectangle(Width - S(78), S(16), S(58), S(22));
+                using (GraphicsPath pp = RoundRectPath(pill, S(11)))
                 {
                     using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 255, 255, 255))) g.FillPath(b, pp);
                 }
-                using (SolidBrush vt = new SolidBrush(Color.White))
-                {
-                    TextRenderer.DrawText(g, "v" + AppVersion, VersionFont, pill, Color.White,
-                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-                }
+                TextRenderer.DrawText(g, "v" + AppVersion, VersionFont, pill, Color.White,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
                 using (Pen pen = new Pen(Color.FromArgb(214, 204, 246)))
                 {
@@ -541,150 +618,8 @@ namespace Keyworld
             }
         }
 
-        static void ShowTrayBubble()
-        {
-            if (bubbleForm != null && bubbleForm.Visible)
-            {
-                bubbleForm.Close();
-                bubbleForm = null;
-                return;
-            }
-
-            int w = 352;
-            int cardH = 312;
-            int tail = 14;
-            int h = cardH + tail;
-
-            BubbleForm f = new BubbleForm();
-            bubbleForm = f;
-            f.FormBorderStyle = FormBorderStyle.None;
-            f.ShowInTaskbar = false;
-            f.TopMost = true;
-            f.StartPosition = FormStartPosition.Manual;
-            f.Size = new Size(w, h);
-            f.Font = new Font("Microsoft YaHei UI", 9f);
-            f.Deactivate += delegate { try { f.Close(); } catch { } };
-
-            Rectangle area = Screen.PrimaryScreen.WorkingArea;
-            f.Location = new Point(area.Right - w - 8, area.Bottom - h - 8);
-
-            f.CardPath = BubbleCardPath(w, cardH, h, 18);
-            f.Region = new Region(f.CardPath);
-
-            // ---- 三行信息 ----
-            Label l1 = MakeLabel("轴体", 20, 78, 60, Color.FromArgb(150, 143, 176), 8.5f);
-            Label v1 = MakeLabel(ProfileLabel(audio.Profile), 82, 76, w - 104, Color.FromArgb(62, 54, 94), 9.5f, true);
-            Label l2 = MakeLabel("输出", 20, 104, 60, Color.FromArgb(150, 143, 176), 8.5f);
-            Label v2 = MakeLabel(audio.DeviceName.Length > 0 ? audio.DeviceName : "未打开", 82, 102, w - 104,
-                Color.FromArgb(62, 54, 94), 9.5f, true);
-            Label l3 = MakeLabel("统计", 20, 130, 60, Color.FromArgb(150, 143, 176), 8.5f);
-            Label v3 = MakeLabel("今日 " + statToday + " · 累计 " + statTotal, 82, 128, w - 104,
-                Color.FromArgb(62, 54, 94), 9.5f, true);
-            v2.AutoEllipsis = true;
-            f.Controls.Add(l1); f.Controls.Add(v1);
-            f.Controls.Add(l2); f.Controls.Add(v2);
-            f.Controls.Add(l3); f.Controls.Add(v3);
-
-            Panel line = new Panel();
-            line.BackColor = Color.FromArgb(233, 227, 250);
-            line.SetBounds(20, 158, w - 40, 1);
-            f.Controls.Add(line);
-            f.Controls.Add(MakeLabel("快捷操作", 20, 166, 160, Color.FromArgb(150, 143, 176), 8f));
-
-            // ---- 六个胶囊按钮 ----
-            int bx = 20, by = 190, bw = 96, bh = 32, gap = 10;
-            PillButton bgBtn = new PillButton();
-            bgBtn.SetBounds(bx, by, bw, bh);
-            SetToggleStyle(bgBtn, backgroundActive, backgroundActive ? "后台音效 开" : "后台音效 关");
-            bgBtn.Click += delegate
-            {
-                backgroundActive = !backgroundActive;
-                SaveSetting("BackgroundAudio", backgroundActive);
-                BroadcastState();
-                SetToggleStyle(bgBtn, backgroundActive, backgroundActive ? "后台音效 开" : "后台音效 关");
-            };
-            f.Controls.Add(bgBtn);
-
-            PillButton testBtn = new PillButton();
-            testBtn.SetBounds(bx + bw + gap, by, bw, bh);
-            testBtn.Text = "测试声音";
-            testBtn.Click += delegate
-            {
-                if (!audio.Available) audio.EnsureOpen(44100);
-                audio.TestSound();
-                v2.Text = audio.DeviceName.Length > 0 ? audio.DeviceName : "未打开";
-                testBtn.Text = "已发声";
-                System.Windows.Forms.Timer back = new System.Windows.Forms.Timer();
-                back.Interval = 900;
-                back.Tick += delegate { back.Stop(); back.Dispose(); testBtn.Text = "测试声音"; };
-                back.Start();
-            };
-            f.Controls.Add(testBtn);
-
-            PillButton autoBtn = new PillButton();
-            autoBtn.SetBounds(bx + (bw + gap) * 2, by, bw, bh);
-            SetToggleStyle(autoBtn, GetAutostart(), GetAutostart() ? "自启 已开" : "自启 已关");
-            autoBtn.Click += delegate
-            {
-                bool now = GetAutostart();
-                SetAutostart(!now);
-                bool next = GetAutostart();
-                SetToggleStyle(autoBtn, next, next ? "自启 已开" : "自启 已关");
-            };
-            f.Controls.Add(autoBtn);
-
-            int by2 = by + bh + 10;
-            PillButton updateBtn = new PillButton();
-            updateBtn.SetBounds(bx, by2, bw, bh);
-            updateBtn.Text = "检查更新";
-            updateBtn.Click += delegate
-            {
-                f.Close();
-                bubbleForm = null;
-                CheckUpdateFromTray();
-            };
-            f.Controls.Add(updateBtn);
-
-            PillButton openBtn = new PillButton();
-            openBtn.SetBounds(bx + bw + gap, by2, bw, bh);
-            openBtn.Text = "打开界面";
-            openBtn.Primary = true;
-            openBtn.Click += delegate { f.Close(); bubbleForm = null; RestoreWindow(); };
-            f.Controls.Add(openBtn);
-
-            PillButton quitBtn = new PillButton();
-            quitBtn.SetBounds(bx + (bw + gap) * 2, by2, bw, bh);
-            quitBtn.Text = "退出";
-            quitBtn.Fg = Color.FromArgb(160, 70, 92);
-            quitBtn.BorderColor = Color.FromArgb(240, 214, 222);
-            quitBtn.BgHover = Color.FromArgb(255, 244, 247);
-            quitBtn.Click += delegate { Shutdown(); };
-            f.Controls.Add(quitBtn);
-
-            Label foot = MakeLabel("左键 / 右键点托盘图标都能打开 · 点别处收起", 0, cardH - 26, w,
-                Color.FromArgb(172, 166, 192), 8f);
-            foot.TextAlign = ContentAlignment.MiddleCenter;
-            f.Controls.Add(foot);
-
-            f.Show();
-            f.Activate();
-
-            if (bubbleShotPath != null)
-            {
-                string target = bubbleShotPath;
-                bubbleShotPath = null;
-                try
-                {
-                    f.Refresh();
-                    using (Bitmap shot = new Bitmap(f.Width, f.Height))
-                    {
-                        f.DrawToBitmap(shot, new Rectangle(0, 0, f.Width, f.Height));
-                        shot.Save(target, System.Drawing.Imaging.ImageFormat.Png);
-                    }
-                }
-                catch { }
-            }
-        }
+        static float uiScale = 1f;
+        static int Sc(int v) { return (int)Math.Round(v * uiScale); }
 
         // 开关型胶囊按钮：开=绿色/关=灰色
         static void SetToggleStyle(PillButton b, bool on, string text)
@@ -707,6 +642,188 @@ namespace Keyworld
             b.Invalidate();
         }
 
+        static void ShowTrayBubble()
+        {
+            if (bubbleForm != null && bubbleForm.Visible)
+            {
+                bubbleForm.Close();
+                bubbleForm = null;
+                return;
+            }
+
+            try
+            {
+                using (Graphics gd = Graphics.FromHwnd(IntPtr.Zero)) uiScale = gd.DpiX / 96f;
+            }
+            catch { uiScale = 1f; }
+            if (uiScale < 1f) uiScale = 1f;
+
+            int w = Sc(352);
+            int cardH = Sc(312);
+            int tail = Sc(14);
+            int h = cardH + tail;
+
+            BubbleForm f = new BubbleForm();
+            f.Scale = uiScale;
+            bubbleForm = f;
+            f.FormBorderStyle = FormBorderStyle.None;
+            f.ShowInTaskbar = false;
+            f.TopMost = true;
+            f.StartPosition = FormStartPosition.Manual;
+            f.AutoScaleMode = AutoScaleMode.None;
+            f.Size = new Size(w, h);
+            f.Font = new Font("Microsoft YaHei UI", 9f);
+            f.Deactivate += delegate { try { f.Close(); } catch { } };
+
+            Rectangle area = Screen.PrimaryScreen.WorkingArea;
+            f.Location = new Point(area.Right - w - Sc(8), area.Bottom - h - Sc(8));
+
+            f.CardPath = BubbleCardPath(w, cardH, h, Sc(18));
+            f.Region = new Region(f.CardPath);
+
+            // ---- 三行信息 ----
+            Label l1 = MakeLabel("轴体", Sc(20), Sc(78), Sc(60), Color.FromArgb(150, 143, 176), 8.5f);
+            Label v1 = MakeLabel(ProfileLabel(audio.Profile), Sc(82), Sc(76), w - Sc(104),
+                Color.FromArgb(62, 54, 94), 9.5f, true);
+            Label l2 = MakeLabel("输出", Sc(20), Sc(104), Sc(60), Color.FromArgb(150, 143, 176), 8.5f);
+            Label v2 = MakeLabel(audio.DeviceName.Length > 0 ? audio.DeviceName : "未打开", Sc(82), Sc(102),
+                w - Sc(104), Color.FromArgb(62, 54, 94), 9.5f, true);
+            Label l3 = MakeLabel("统计", Sc(20), Sc(130), Sc(60), Color.FromArgb(150, 143, 176), 8.5f);
+            Label v3 = MakeLabel("今日 " + statToday + " · 累计 " + statTotal, Sc(82), Sc(128), w - Sc(104),
+                Color.FromArgb(62, 54, 94), 9.5f, true);
+            v2.AutoEllipsis = true;
+            f.Controls.Add(l1); f.Controls.Add(v1);
+            f.Controls.Add(l2); f.Controls.Add(v2);
+            f.Controls.Add(l3); f.Controls.Add(v3);
+
+            Panel line = new Panel();
+            line.BackColor = Color.FromArgb(233, 227, 250);
+            line.SetBounds(Sc(20), Sc(158), w - Sc(40), Math.Max(1, Sc(1)));
+            f.Controls.Add(line);
+            f.Controls.Add(MakeLabel("快捷操作", Sc(20), Sc(166), Sc(160), Color.FromArgb(150, 143, 176), 8f));
+
+            // ---- 六个胶囊按钮 ----
+            int bx = Sc(20), by = Sc(190), bw = Sc(96), bh = Sc(32), gap = Sc(10);
+            PillButton bgBtn = new PillButton();
+            bgBtn.Radius = Sc(15);
+            bgBtn.SetBounds(bx, by, bw, bh);
+            SetToggleStyle(bgBtn, backgroundActive, backgroundActive ? "后台音效 开" : "后台音效 关");
+            bgBtn.Click += delegate
+            {
+                backgroundActive = !backgroundActive;
+                SaveSetting("BackgroundAudio", backgroundActive);
+                BroadcastState();
+                SetToggleStyle(bgBtn, backgroundActive, backgroundActive ? "后台音效 开" : "后台音效 关");
+            };
+            f.Controls.Add(bgBtn);
+
+            PillButton testBtn = new PillButton();
+            testBtn.Radius = Sc(15);
+            testBtn.SetBounds(bx + bw + gap, by, bw, bh);
+            testBtn.Text = "测试声音";
+            testBtn.Click += delegate
+            {
+                if (!audio.Available) audio.EnsureOpen(44100);
+                audio.TestSound();
+                v2.Text = audio.DeviceName.Length > 0 ? audio.DeviceName : "未打开";
+                testBtn.Text = "已发声";
+                System.Windows.Forms.Timer back = new System.Windows.Forms.Timer();
+                back.Interval = 900;
+                back.Tick += delegate { back.Stop(); back.Dispose(); testBtn.Text = "测试声音"; };
+                back.Start();
+            };
+            f.Controls.Add(testBtn);
+
+            PillButton autoBtn = new PillButton();
+            autoBtn.Radius = Sc(15);
+            autoBtn.SetBounds(bx + (bw + gap) * 2, by, bw, bh);
+            SetToggleStyle(autoBtn, GetAutostart(), GetAutostart() ? "自启 已开" : "自启 已关");
+            autoBtn.Click += delegate
+            {
+                bool now = GetAutostart();
+                SetAutostart(!now);
+                bool next = GetAutostart();
+                SetToggleStyle(autoBtn, next, next ? "自启 已开" : "自启 已关");
+            };
+            f.Controls.Add(autoBtn);
+
+            int by2 = by + bh + gap;
+            PillButton updateBtn = new PillButton();
+            updateBtn.Radius = Sc(15);
+            updateBtn.SetBounds(bx, by2, bw, bh);
+            updateBtn.Text = "检查更新";
+            updateBtn.Click += delegate
+            {
+                f.Close();
+                bubbleForm = null;
+                CheckUpdateFromTray();
+            };
+            f.Controls.Add(updateBtn);
+
+            PillButton openBtn = new PillButton();
+            openBtn.Radius = Sc(15);
+            openBtn.SetBounds(bx + bw + gap, by2, bw, bh);
+            openBtn.Text = "打开界面";
+            openBtn.Primary = true;
+            openBtn.Click += delegate { f.Close(); bubbleForm = null; RestoreWindow(); };
+            f.Controls.Add(openBtn);
+
+            PillButton quitBtn = new PillButton();
+            quitBtn.Radius = Sc(15);
+            quitBtn.SetBounds(bx + (bw + gap) * 2, by2, bw, bh);
+            quitBtn.Text = "退出";
+            quitBtn.Fg = Color.FromArgb(160, 70, 92);
+            quitBtn.BorderColor = Color.FromArgb(240, 214, 222);
+            quitBtn.BgHover = Color.FromArgb(255, 244, 247);
+            quitBtn.Click += delegate { Shutdown(); };
+            f.Controls.Add(quitBtn);
+
+            Label foot = MakeLabel("左键 / 右键点托盘图标都能打开 · 点别处收起", 0, cardH - Sc(26), w,
+                Color.FromArgb(172, 166, 192), 8f);
+            foot.TextAlign = ContentAlignment.MiddleCenter;
+            f.Controls.Add(foot);
+
+            f.Show();
+            f.Activate();
+
+            if (bubbleShotPath != null)
+            {
+                string target = bubbleShotPath;
+                bubbleShotPath = null;
+                try
+                {
+                    f.Refresh();
+                    using (Bitmap shot = new Bitmap(f.Width, f.Height))
+                    {
+                        f.DrawToBitmap(shot, new Rectangle(0, 0, f.Width, f.Height));
+                        shot.Save(target, System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                }
+                catch { }
+                // 等真正画到屏幕上以后，再按屏幕像素抓一张（圆角/黑边以它为准）
+                System.Windows.Forms.Timer shotTimer = new System.Windows.Forms.Timer();
+                shotTimer.Interval = 700;
+                shotTimer.Tick += delegate
+                {
+                    shotTimer.Stop();
+                    shotTimer.Dispose();
+                    try
+                    {
+                        using (Bitmap screen = new Bitmap(f.Width, f.Height))
+                        {
+                            using (Graphics g = Graphics.FromImage(screen))
+                            {
+                                g.CopyFromScreen(f.Left, f.Top, 0, 0, new Size(f.Width, f.Height));
+                            }
+                            screen.Save(Path.Combine(baseDir, "bubble_screen.png"), System.Drawing.Imaging.ImageFormat.Png);
+                        }
+                    }
+                    catch { }
+                };
+                shotTimer.Start();
+            }
+        }
+
         static Label MakeLabel(string text, int x, int y, int w, Color color, float size, bool bold = false)
         {
             Label l = new Label();
@@ -715,7 +832,7 @@ namespace Keyworld
             l.BackColor = Color.Transparent;
             l.ForeColor = color;
             l.Font = new Font("Microsoft YaHei UI", size, bold ? FontStyle.Bold : FontStyle.Regular);
-            l.SetBounds(x, y, w, 20);
+            l.SetBounds(x, y, w, Sc(22));
             return l;
         }
 

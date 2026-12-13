@@ -8,6 +8,7 @@ if (-not (Test-Path $csc)) { throw '找不到 csc.exe' }
 Push-Location $root
 try {
   & $csc /nologo /target:winexe /out:Keyworld.exe /win32icon:app.ico `
+    /win32manifest:build\app.manifest `
     /r:System.dll /r:System.Core.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll `
     src\Keyworld.cs
   if ($LASTEXITCODE -ne 0) { throw "编译失败：$LASTEXITCODE" }

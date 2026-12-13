@@ -1,0 +1,148 @@
+        static MenuRow AddMenuRow(Form host, int x, int y, int w, string glyph, string text, string value, bool danger)
+        {
+            MenuRow row = new MenuRow();
+            row.Glyph = glyph;
+            row.Text = text;
+            row.Value = value;
+            row.Danger = danger;
+            row.SetBounds(x, y, w, 44);
+            host.Controls.Add(row);
+            return row;
+        }
+
+        static void ShowTrayBubble()
+        {
+            if (bubbleForm != null && bubbleForm.Visible)
+            {
+                bubbleForm.Close();
+                bubbleForm = null;
+                return;
+            }
+
+            int w = 296;
+            int header = 76;
+            int rowH = 46;
+            int rows = 6;
+            int pad = 12;
+            int h = header + rows * rowH + pad;
+
+            BubbleForm f = new BubbleForm();
+            bubbleForm = f;
+            f.FormBorderStyle = FormBorderStyle.None;
+            f.ShowInTaskbar = false;
+            f.TopMost = true;
+            f.StartPosition = FormStartPosition.Manual;
+            f.Size = new Size(w, h);
+            f.Font = new Font("Microsoft YaHei UI", 9f);
+            f.Deactivate += delegate { try { f.Close(); } catch { } };
+            f.SubText = ProfileLabel(audio.Profile) + " · 今日 " + statToday + " 次";
+
+            Rectangle area = Screen.PrimaryScreen.WorkingArea;
+            f.Location = new Point(area.Right - w - 10, area.Bottom - h - 10);
+
+            f.CardPath = RoundRectPath(new Rectangle(0, 0, w - 1, h - 1), 18);
+            f.Region = new Region(f.CardPath);
+
+            int x = 10;
+            int rw = w - 20;
+            int y = header;
+
+            MenuRow openRow = AddMenuRow(f, x, y, rw, "▤", "打开界面", "", false);
+            openRow.Click += delegate { f.Close(); bubbleForm = null; RestoreWindow(); };
+            y += rowH;
+
+            MenuRow updRow = AddMenuRow(f, x, y, rw, "↻", "检查更新", "v" + AppVersion, false);
+            updRow.Click += delegate { f.Close(); bubbleForm = null; CheckUpdateFromTray(); };
+            y += rowH;
+
+            MenuRow bgRow = AddMenuRow(f, x, y, rw, "♪", "后台音效",
+                backgroundActive ? "开" : "关", false);
+            bgRow.Accent = backgroundActive ? Color.FromArgb(110, 216, 160) : Color.FromArgb(150, 150, 158);
+            bgRow.Click += delegate
+            {
+                backgroundActive = !backgroundActive;
+                SaveSetting("BackgroundAudio", backgroundActive);
+                BroadcastState();
+                bgRow.Value = backgroundActive ? "开" : "关";
+                bgRow.Accent = backgroundActive ? Color.FromArgb(110, 216, 160) : Color.FromArgb(150, 150, 158);
+                bgRow.Invalidate();
+            };
+            y += rowH;
+
+            MenuRow autoRow = AddMenuRow(f, x, y, rw, "⚡", "开机自启",
+                GetAutostart() ? "已开" : "已关", false);
+            autoRow.Accent = GetAutostart() ? Color.FromArgb(110, 216, 160) : Color.FromArgb(150, 150, 158);
+            autoRow.Click += delegate
+            {
+                bool now = GetAutostart();
+                SetAutostart(!now);
+                bool next = GetAutostart();
+                autoRow.Value = next ? "已开" : "已关";
+                autoRow.Accent = next ? Color.FromArgb(110, 216, 160) : Color.FromArgb(150, 150, 158);
+                autoRow.Invalidate();
+            };
+            y += rowH;
+
+            MenuRow testRow = AddMenuRow(f, x, y, rw, "▶", "测试声音", "", false);
+            testRow.Click += delegate
+            {
+                if (!audio.Available) audio.EnsureOpen(44100);
+                audio.TestSound();
+                testRow.Value = "已发声";
+                testRow.Accent = Color.FromArgb(110, 216, 160);
+                testRow.Invalidate();
+                System.Windows.Forms.Timer back = new System.Windows.Forms.Timer();
+                back.Interval = 1000;
+                back.Tick += delegate
+                {
+                    back.Stop();
+                    back.Dispose();
+                    testRow.Value = "";
+                    testRow.Invalidate();
+                };
+                back.Start();
+            };
+            y += rowH;
+
+            MenuRow quitRow = AddMenuRow(f, x, y, rw, "✕", "退出 Keyworld", "", true);
+            quitRow.Click += delegate { Shutdown(); };
+
+            // 分隔线（图标右边留白处不出线）
+            Panel divider = new Panel();
+            divider.BackColor = Color.FromArgb(58, 58, 62);
+            divider.SetBounds(50, header - 8, rw - 44, 1);
+            f.Controls.Add(divider);
+
+            f.Show();
+            f.Activate();
+
+            if (bubbleShotPath != null)
+            {
+                string target = bubbleShotPath;
+                bubbleShotPath = null;
+                try
+                {
+                    f.Refresh();
+                    Application.DoEvents();
+                    using (Bitmap shot = new Bitmap(f.Width, f.Height))
+                    {
+                        f.DrawToBitmap(shot, new Rectangle(0, 0, f.Width, f.Height));
+                        shot.Save(target, System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                    // 再按屏幕真实像素抓一张（圆角/透明边以它为准）
+                    try
+                    {
+                        using (Bitmap screen = new Bitmap(f.Width, f.Height))
+                        {
+                            using (Graphics g = Graphics.FromImage(screen))
+                            {
+                                g.CopyFromScreen(f.Left, f.Top, 0, 0, new Size(f.Width, f.Height));
+                            }
+                            screen.Save(Path.Combine(baseDir, "bubble_screen.png"), System.Drawing.Imaging.ImageFormat.Png);
+                        }
+                    }
+                    catch { }
+                }
+                catch { }
+            }
+        }
