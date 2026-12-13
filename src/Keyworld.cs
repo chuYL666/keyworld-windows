@@ -105,7 +105,7 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.6.1";
+        const string AppVersion = "0.6.2";
         // 内置更新清单地址（按顺序尝试，第一个通了就用它）
         static readonly string[] DefaultManifestUrls = new string[] {
             "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
@@ -676,7 +676,8 @@ namespace Keyworld
             f.Deactivate += delegate { try { f.Close(); } catch { } };
 
             Rectangle area = Screen.PrimaryScreen.WorkingArea;
-            f.Location = new Point(area.Right - w - Sc(8), area.Bottom - h - Sc(8));
+            // 紧贴任务栏弹出：尾巴几乎压在任务栏上沿
+            f.Location = new Point(area.Right - w - Sc(4), area.Bottom - cardH - Sc(2));
 
             f.CardPath = BubbleCardPath(w, cardH, h, Sc(18));
             f.Region = new Region(f.CardPath);
@@ -816,6 +817,16 @@ namespace Keyworld
                                 g.CopyFromScreen(f.Left, f.Top, 0, 0, new Size(f.Width, f.Height));
                             }
                             screen.Save(Path.Combine(baseDir, "bubble_screen.png"), System.Drawing.Imaging.ImageFormat.Png);
+                        }
+                        // 再抓一张整屏，方便看相对任务栏的位置
+                        Rectangle full = Screen.PrimaryScreen.Bounds;
+                        using (Bitmap desktop = new Bitmap(full.Width, full.Height))
+                        {
+                            using (Graphics g = Graphics.FromImage(desktop))
+                            {
+                                g.CopyFromScreen(full.Left, full.Top, 0, 0, new Size(full.Width, full.Height));
+                            }
+                            desktop.Save(Path.Combine(baseDir, "bubble_desktop.png"), System.Drawing.Imaging.ImageFormat.Png);
                         }
                     }
                     catch { }
