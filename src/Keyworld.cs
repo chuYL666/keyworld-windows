@@ -106,7 +106,7 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.6.3";
+        const string AppVersion = "0.6.4";
         // 内置更新清单地址（按顺序尝试，第一个通了就用它）
         static readonly string[] DefaultManifestUrls = new string[] {
             "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
@@ -170,6 +170,17 @@ namespace Keyworld
                 ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768 | (SecurityProtocolType)192;
             }
             catch { }
+
+            // 单实例保护：一个用户只允许一个 Keyworld 进程，否则托盘里会冒出两个图标，
+            // 两份键盘钩子还会抢着发声、抢着写统计数据。
+            bool isFirstInstance;
+            singleInstanceMutex = new Mutex(true, "Local\\Keyworld-SingleInstance", out isFirstInstance);
+            if (!isFirstInstance)
+            {
+                ActivateExistingInstance();
+                return 0;
+            }
+
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
             Program.baseDir = baseDir;
             foreach (string a in args)
@@ -283,9 +294,29 @@ namespace Keyworld
             return 0;
         }
 
-        static void Shutdown()
+        static Mutex singleInstanceMutex;
+
+        // 已有实例在跑：挨个端口问一遍 /activate，让它把托盘卡片弹出来，本进程直接退出
+        static void ActivateExistingInstance()
         {
-            if (shuttingDown) return;
+            for (int p = 8761; p < 8790; p++)
+            {
+                try
+                {
+                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + p + "/activate");
+                    req.Timeout = 400;
+                    req.Proxy = null;
+                    using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                    {
+                        if (resp.StatusCode == HttpStatusCode.OK) return;
+                    }
+                }
+                catch { }
+            }
+        }
+
+        static void Shutdown()
+        {            if (shuttingDown) return;
             shuttingDown = true;
             backgroundActive = false;
             if (hookId != IntPtr.Zero)
@@ -2382,6 +2413,17 @@ namespace Keyworld
                     }
                     WriteResponse(stream, "200 OK", "application/json; charset=utf-8",
                         Encoding.UTF8.GetBytes("{\"ok\":true}"));
+                    connection.Close();
+                    return;
+                }
+
+                if (path == "/activate")
+                {
+                    // 第二次启动 Keyworld 时由新进程调用：把已有实例的托盘卡片弹出来，
+                    // 保证永远只有一个进程、一个托盘图标
+                    bubbleRequested = true;
+                    WriteResponse(stream, "200 OK", "application/json; charset=utf-8",
+                        Encoding.UTF8.GetBytes("{\"ok\":true,\"instance\":\"primary\"}"));
                     connection.Close();
                     return;
                 }
