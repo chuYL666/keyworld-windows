@@ -1,5 +1,5 @@
 {
-  "version": "0.6.3",
-  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/683b1ae842da25f4ceb1fdb7886152560567ff87/dist/Keyworld-Windows.zip",
-  "notes": "按键统计升级为今日/本周（周一起）/本月/每分钟/本次/累计；托盘卡片和网页都加了近 30 天打字趋势曲线，最多保留 30 天自动覆盖；趋势图修复悬浮热区被画成黑条的问题。"
+  "version": "0.6.4",
+  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/6fdf8a93c0152b7623a71437322eb970504cf3b0/dist/Keyworld-Windows.zip",
+  "notes": "修复重复启动会在托盘留下两个图标：现在加了单实例保护，第二次双击只会唤起已经在跑的那个实例并弹出卡片，不会多开进程。"
 }
