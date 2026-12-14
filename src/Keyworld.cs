@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -105,7 +106,7 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.6.2";
+        const string AppVersion = "0.6.3";
         // 内置更新清单地址（按顺序尝试，第一个通了就用它）
         static readonly string[] DefaultManifestUrls = new string[] {
             "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
@@ -150,6 +151,9 @@ namespace Keyworld
         static int statSession = 0;
         static readonly int[] statHourly = new int[24];
         static readonly Dictionary<string, int> statKeys = new Dictionary<string, int>();
+        // 每日按键数：只保留最近 30 天，更早的自动覆盖掉
+        static readonly Dictionary<string, int> statDaily = new Dictionary<string, int>();
+        const int StatDailyKeepDays = 30;
         static readonly List<DateTime> statRecent = new List<DateTime>();
 
         static readonly List<Client> clients = new List<Client>();
@@ -192,6 +196,8 @@ namespace Keyworld
             string st = LoadStringSetting("StatsTotal", "0");
             long tl;
             if (long.TryParse(st, out tl) && tl >= 0) statTotal = tl;
+            long bak;
+            if (long.TryParse(LoadStringSetting("StatsTotalBak", "0"), out bak) && bak > statTotal) statTotal = bak;
             statDate = LoadStringSetting("StatsDate", "");
             string st2 = LoadStringSetting("StatsToday", "0");
             int td;
@@ -551,6 +557,106 @@ namespace Keyworld
 
         // 深色圆角菜单卡片
         // 自绘卡片：白底 + 顶部紫色渐变 + 圆角 + 尖角（气泡样式）
+        // 近 30 天每日按键的小趋势折线（卡片里用）
+        class TrendPanel : Control
+        {
+            public int[] Values = new int[0];
+
+            public TrendPanel()
+            {
+                SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                    ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor, true);
+                BackColor = Color.Transparent;
+            }
+
+            public static GraphicsPath SmoothCurve(PointF[] p)
+            {
+                GraphicsPath path = new GraphicsPath();
+                if (p.Length == 0) return path;
+                if (p.Length == 1) { path.AddEllipse(p[0].X - 1, p[0].Y - 1, 2, 2); return path; }
+                path.AddLine(p[0], p[0]);
+                for (int i = 0; i < p.Length - 1; i++)
+                {
+                    PointF p0 = i == 0 ? p[0] : p[i - 1];
+                    PointF p1 = p[i];
+                    PointF p2 = p[i + 1];
+                    PointF p3 = (i + 2 < p.Length) ? p[i + 2] : p2;
+                    PointF c1 = new PointF(p1.X + (p2.X - p0.X) / 6f, p1.Y + (p2.Y - p0.Y) / 6f);
+                    PointF c2 = new PointF(p2.X - (p3.X - p1.X) / 6f, p2.Y - (p3.Y - p1.Y) / 6f);
+                    path.AddBezier(p1, c1, c2, p2);
+                }
+                return path;
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle box = new Rectangle(0, 0, Width - 1, Height - 1);
+                using (GraphicsPath bp = RoundRectPath(box, 12))
+                {
+                    using (LinearGradientBrush bg = new LinearGradientBrush(box,
+                        Color.FromArgb(250, 248, 255), Color.FromArgb(245, 241, 255), 90f))
+                    {
+                        g.FillPath(bg, bp);
+                    }
+                    using (Pen border = new Pen(Color.FromArgb(236, 230, 252))) g.DrawPath(border, bp);
+                }
+                if (Values == null || Values.Length < 2) return;
+
+                int n = Values.Length;
+                float padX = 12f, padTop = 10f, padBottom = 8f;
+                float w = Width - padX * 2 - 2;
+                float h = Height - padTop - padBottom;
+                int max = 1;
+                for (int i = 0; i < n; i++) if (Values[i] > max) max = Values[i];
+
+                PointF[] pts = new PointF[n];
+                for (int i = 0; i < n; i++)
+                {
+                    float fx = padX + w * i / (float)(n - 1);
+                    // 开方缩放：单日暴增（比如换新键盘那天）不会把其余日子压成一条直线
+                    float ratio = (float)Math.Sqrt(Values[i] / (double)max);
+                    float fy = padTop + h * (1f - ratio);
+                    pts[i] = new PointF(fx, fy);
+                }
+
+                // 底部基线
+                using (Pen basePen = new Pen(Color.FromArgb(232, 226, 248)))
+                {
+                    g.DrawLine(basePen, padX, Height - padBottom, Width - padX - 2, Height - padBottom);
+                }
+
+                using (GraphicsPath curve = SmoothCurve(pts))
+                {
+                    using (GraphicsPath area = (GraphicsPath)curve.Clone())
+                    {
+                        area.AddLine(pts[n - 1].X, pts[n - 1].Y, pts[n - 1].X, Height - padBottom);
+                        area.AddLine(pts[n - 1].X, Height - padBottom, pts[0].X, Height - padBottom);
+                        area.CloseFigure();
+                        RectangleF ab = area.GetBounds();
+                        if (ab.Height < 1) ab.Height = 1;
+                        using (LinearGradientBrush fill = new LinearGradientBrush(ab,
+                            Color.FromArgb(120, 124, 99, 240), Color.FromArgb(6, 124, 99, 240), 90f))
+                        {
+                            g.FillPath(fill, area);
+                        }
+                    }
+                    using (Pen line = new Pen(Color.FromArgb(124, 99, 240), 2.2f))
+                    {
+                        line.StartCap = LineCap.Round;
+                        line.EndCap = LineCap.Round;
+                        g.DrawPath(line, curve);
+                    }
+                }
+
+                // 最后一天的点
+                PointF last = pts[n - 1];
+                using (SolidBrush outer = new SolidBrush(Color.White)) g.FillEllipse(outer, last.X - 4.5f, last.Y - 4.5f, 9f, 9f);
+                using (SolidBrush dot = new SolidBrush(Color.FromArgb(124, 99, 240))) g.FillEllipse(dot, last.X - 2.6f, last.Y - 2.6f, 5.2f, 5.2f);
+            }
+        }
+
         // 自绘卡片：白底 + 顶部紫色渐变 + 圆角 + 尖角（气泡样式），按 DPI 等比缩放
         class BubbleForm : Form
         {
@@ -659,7 +765,7 @@ namespace Keyworld
             if (uiScale < 1f) uiScale = 1f;
 
             int w = Sc(352);
-            int cardH = Sc(312);
+            int cardH = Sc(380);
             int h = cardH;
 
             BubbleForm f = new BubbleForm();
@@ -689,21 +795,35 @@ namespace Keyworld
             Label v2 = MakeLabel(audio.DeviceName.Length > 0 ? audio.DeviceName : "未打开", Sc(82), Sc(102),
                 w - Sc(104), Color.FromArgb(62, 54, 94), 9.5f, true);
             Label l3 = MakeLabel("统计", Sc(20), Sc(130), Sc(60), Color.FromArgb(150, 143, 176), 8.5f);
-            Label v3 = MakeLabel("今日 " + statToday + " · 累计 " + statTotal, Sc(82), Sc(128), w - Sc(104),
+            Label v3 = MakeLabel("今日 " + statToday + " · 本周 " + CountWeek(), Sc(82), Sc(128), w - Sc(104),
+                Color.FromArgb(62, 54, 94), 9.5f, true);
+            Label l4 = MakeLabel("", Sc(20), Sc(156), Sc(60), Color.FromArgb(150, 143, 176), 8.5f);
+            Label v4 = MakeLabel("本月 " + CountMonth() + " · 累计 " + statTotal, Sc(82), Sc(154), w - Sc(104),
                 Color.FromArgb(62, 54, 94), 9.5f, true);
             v2.AutoEllipsis = true;
             f.Controls.Add(l1); f.Controls.Add(v1);
             f.Controls.Add(l2); f.Controls.Add(v2);
             f.Controls.Add(l3); f.Controls.Add(v3);
+            f.Controls.Add(l4); f.Controls.Add(v4);
 
             Panel line = new Panel();
             line.BackColor = Color.FromArgb(233, 227, 250);
-            line.SetBounds(Sc(20), Sc(158), w - Sc(40), Math.Max(1, Sc(1)));
+            line.SetBounds(Sc(20), Sc(184), w - Sc(40), Math.Max(1, Sc(1)));
             f.Controls.Add(line);
-            f.Controls.Add(MakeLabel("快捷操作", Sc(20), Sc(166), Sc(160), Color.FromArgb(150, 143, 176), 8f));
+            int[] series = DailySeries(StatDailyKeepDays);
+            int seriesMax = 1;
+            for (int i = 0; i < series.Length; i++) if (series[i] > seriesMax) seriesMax = series[i];
+            f.Controls.Add(MakeLabel("近 30 天每日按键 · 峰值 " + seriesMax + " 次", Sc(20), Sc(190), Sc(260),
+                Color.FromArgb(150, 143, 176), 8f));
+
+            // 近 30 天趋势小折线
+            TrendPanel trend = new TrendPanel();
+            trend.Values = series;
+            trend.SetBounds(Sc(20), Sc(208), w - Sc(40), Sc(58));
+            f.Controls.Add(trend);
 
             // ---- 六个胶囊按钮 ----
-            int bx = Sc(20), by = Sc(190), bw = Sc(96), bh = Sc(32), gap = Sc(10);
+            int bx = Sc(20), by = Sc(276), bw = Sc(96), bh = Sc(32), gap = Sc(10);
             PillButton bgBtn = new PillButton();
             bgBtn.Radius = Sc(15);
             bgBtn.SetBounds(bx, by, bw, bh);
@@ -1114,6 +1234,8 @@ namespace Keyworld
         }
 
         static DateTime statLastSave = DateTime.MinValue;
+        // 清零时置位：否则保存时「总数只增不减」的保护会把清零顶回去
+        static bool statsResetPending = false;
 
         static void CountKey(string code)
         {
@@ -1134,6 +1256,10 @@ namespace Keyworld
                 statToday++;
                 statSession++;
                 statHourly[now.Hour]++;
+                int d;
+                statDaily.TryGetValue(today, out d);
+                statDaily[today] = d + 1;
+                if (statDaily.Count > StatDailyKeepDays) PruneDailyLocked();
                 int c;
                 statKeys.TryGetValue(code, out c);
                 statKeys[code] = c + 1;
@@ -1144,6 +1270,66 @@ namespace Keyworld
             if (save) SaveStats();
         }
 
+        // 只保留最近 30 天，超出的按日期从旧到新丢掉（调用方需持有 statsLock）
+        static void PruneDailyLocked()
+        {
+            if (statDaily.Count <= StatDailyKeepDays) return;
+            List<string> keys = new List<string>(statDaily.Keys);
+            keys.Sort(StringComparer.Ordinal);   // yyyy-MM-dd 字符串排序就是日期排序
+            int drop = statDaily.Count - StatDailyKeepDays;
+            for (int i = 0; i < drop && i < keys.Count; i++) statDaily.Remove(keys[i]);
+        }
+
+        static int CountSince(DateTime from)
+        {
+            int sum = 0;
+            lock (statsLock)
+            {
+                foreach (KeyValuePair<string, int> kv in statDaily)
+                {
+                    DateTime dt;
+                    if (DateTime.TryParseExact(kv.Key, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                        DateTimeStyles.None, out dt) && dt.Date >= from.Date)
+                    {
+                        sum += kv.Value;
+                    }
+                }
+            }
+            return sum;
+        }
+
+        // 本周：从周一算起
+        static int CountWeek()
+        {
+            DateTime now = DateTime.Now.Date;
+            int back = ((int)now.DayOfWeek + 6) % 7;
+            return CountSince(now.AddDays(-back));
+        }
+
+        // 本月：从 1 号算起（只统计保留期内的 30 天）
+        static int CountMonth()
+        {
+            DateTime now = DateTime.Now;
+            return CountSince(new DateTime(now.Year, now.Month, 1));
+        }
+
+        // 最近 N 天的每日次数，从旧到新；没有记录的日子补 0
+        static int[] DailySeries(int days)
+        {
+            int[] arr = new int[days];
+            DateTime today = DateTime.Now.Date;
+            lock (statsLock)
+            {
+                for (int i = 0; i < days; i++)
+                {
+                    string key = today.AddDays(-(days - 1 - i)).ToString("yyyy-MM-dd");
+                    int v;
+                    if (statDaily.TryGetValue(key, out v)) arr[i] = v;
+                }
+            }
+            return arr;
+        }
+
         static void SaveStats()
         {
             long total;
@@ -1151,11 +1337,19 @@ namespace Keyworld
             string date;
             string hourlyText;
             string keysText;
+            string dailyText;
             lock (statsLock)
             {
                 total = statTotal;
                 today = statToday;
                 date = statDate;
+                if (!string.IsNullOrEmpty(date))
+                {
+                    int dv;
+                    statDaily.TryGetValue(date, out dv);
+                    if (dv < today) statDaily[date] = today;
+                    PruneDailyLocked();
+                }
                 StringBuilder hb = new StringBuilder();
                 for (int i = 0; i < 24; i++)
                 {
@@ -1170,18 +1364,67 @@ namespace Keyworld
                     kb.Append(kv.Key).Append('=').Append(kv.Value);
                 }
                 keysText = kb.ToString();
+                StringBuilder db = new StringBuilder();
+                foreach (KeyValuePair<string, int> kv in statDaily)
+                {
+                    if (db.Length > 0) db.Append('|');
+                    db.Append(kv.Key).Append('=').Append(kv.Value);
+                }
+                dailyText = db.ToString();
+            }
+            // 累计总数只增不减：避免多开 / 被强杀时把历史总数覆盖成 0
+            if (!statsResetPending)
+            {
+                long prev = 0, bak = 0;
+                long.TryParse(LoadStringSetting("StatsTotal", "0"), out prev);
+                long.TryParse(LoadStringSetting("StatsTotalBak", "0"), out bak);
+                if (bak > prev) prev = bak;
+                if (prev > total)
+                {
+                    total = prev;
+                    lock (statsLock) { if (statTotal < prev) statTotal = prev; }
+                }
             }
             SaveStringSetting("StatsTotal", total.ToString());
+            SaveStringSetting("StatsTotalBak", total.ToString());
             SaveStringSetting("StatsToday", today.ToString());
             SaveStringSetting("StatsDate", date);
             SaveStringSetting("StatsHourly", hourlyText);
             SaveStringSetting("StatsKeys", keysText);
+            SaveStringSetting("StatsDaily", dailyText);
+            statsResetPending = false;
         }
 
         // 小时分布和最常用键也落盘，重启后柱状图和 chips 不会变空
         static void LoadStatsDetail()
         {
-            if (statDate != DateTime.Now.ToString("yyyy-MM-dd")) return;
+            // 每日汇总始终要读：跨天后仍然能算本周 / 本月
+            string dailyText = LoadStringSetting("StatsDaily", "");
+            string todayKey = DateTime.Now.ToString("yyyy-MM-dd");
+            lock (statsLock)
+            {
+                if (dailyText.Length > 0)
+                {
+                    string[] items = dailyText.Split('|');
+                    for (int i = 0; i < items.Length; i++)
+                    {
+                        int eq = items[i].IndexOf('=');
+                        if (eq <= 0) continue;
+                        int v;
+                        if (int.TryParse(items[i].Substring(eq + 1), out v) && v > 0)
+                            statDaily[items[i].Substring(0, eq)] = v;
+                    }
+                }
+                if (statToday > 0)
+                {
+                    int dv;
+                    statDaily.TryGetValue(todayKey, out dv);
+                    if (dv < statToday) statDaily[todayKey] = statToday;
+                }
+                PruneDailyLocked();
+            }
+
+            if (statDate != todayKey) return;
             string hourlyText = LoadStringSetting("StatsHourly", "");
             if (hourlyText.Length > 0)
             {
@@ -1222,8 +1465,10 @@ namespace Keyworld
                 statSession = 0;
                 Array.Clear(statHourly, 0, statHourly.Length);
                 statKeys.Clear();
+                statDaily.Clear();
                 statRecent.Clear();
             }
+            statsResetPending = true;
             SaveStats();
         }
 
@@ -1257,7 +1502,20 @@ namespace Keyworld
             sb.Append("{\"enabled\":").Append(enabled ? "true" : "false");
             sb.Append(",\"total\":").Append(total);
             sb.Append(",\"today\":").Append(today);
+            sb.Append(",\"week\":").Append(CountWeek());
+            sb.Append(",\"month\":").Append(CountMonth());
+            sb.Append(",\"days\":").Append(StatDailyKeepDays);
             sb.Append(",\"session\":").Append(session);
+            // 每日曲线：最近 30 天，前端画趋势图、托盘卡片画小折线
+            sb.Append(",\"daily\":[");
+            int[] series = DailySeries(StatDailyKeepDays);
+            DateTime d0 = DateTime.Now.Date.AddDays(-(StatDailyKeepDays - 1));
+            for (int i = 0; i < series.Length; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append("[\"").Append(d0.AddDays(i).ToString("MM-dd")).Append("\",").Append(series[i]).Append(']');
+            }
+            sb.Append("]");
             sb.Append(",\"rate\":").Append(rate);
             sb.Append(",\"date\":\"").Append(DateTime.Now.ToString("yyyy-MM-dd")).Append("\"");
             sb.Append(",\"hourly\":[");

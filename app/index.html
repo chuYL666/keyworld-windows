@@ -1116,13 +1116,28 @@ if (profiles.red) {
     .kw-stats-sub { margin: 5px 0 0; font-size: 12.5px; color: #8b85a3; }
     .kw-stats-actions { display: flex; gap: 8px; flex: none; }
     .kw-stats-actions .button { padding: 6px 12px; font-size: 12.5px; }
-    .kw-stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 18px 0 4px; }
+    .kw-stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0 4px; }
     .kw-stat { background: #faf8ff; border-radius: 14px; padding: 12px 14px; }
     .kw-stat b {
       display: block; font-size: 26px; line-height: 1.15; font-weight: 650; color: #4b3fa8;
       font-variant-numeric: tabular-nums; letter-spacing: -0.5px;
     }
     .kw-stat span { display: block; margin-top: 4px; font-size: 12px; color: #8b85a3; }
+    /* 近 30 天打字趋势：平滑曲线 + 渐变面积 */
+    .kw-trend-head { display: flex; align-items: baseline; justify-content: space-between; margin-top: 20px; }
+    .kw-trend-title { font-size: 12.5px; color: #6f6890; font-weight: 600; letter-spacing: 0.2px; }
+    .kw-trend-sub { font-size: 11.5px; color: #aaa3c2; display: flex; align-items: center; gap: 6px; }
+    .kw-trend-sub i { width: 9px; height: 9px; border-radius: 50%; background: linear-gradient(135deg, #7c63ee, #b39bff); display: inline-block; }
+    .kw-trend { position: relative; margin-top: 10px; padding: 10px 8px 4px; border-radius: 18px;
+      background: linear-gradient(180deg, #fcfbff 0%, #f6f3ff 100%); border: 1px solid #eee8fd; }
+    .kw-trend svg { display: block; width: 100%; height: 168px; overflow: visible; }
+    .kw-trend .kw-trend-grid { stroke: #ece6fb; stroke-width: 1; }
+    .kw-trend .kw-trend-hit { fill: none; stroke: none; pointer-events: all; }
+    .kw-trend-tip { position: absolute; pointer-events: none; transform: translate(-50%, -135%);
+      background: #2b2350; color: #fff; font-size: 11.5px; line-height: 1; padding: 6px 9px;
+      border-radius: 9px; white-space: nowrap; box-shadow: 0 8px 20px rgba(43, 35, 80, 0.28); transition: opacity 0.12s; }
+    .kw-trend-tip b { font-weight: 650; }
+    .kw-trend-axis { display: flex; justify-content: space-between; margin-top: 8px; padding: 0 6px; font-size: 10.5px; color: #b3adc9; }
     .kw-hourly-title { margin-top: 16px; font-size: 12px; color: #8b85a3; }
     .kw-hourly { display: flex; align-items: flex-end; gap: 3px; height: 62px; margin-top: 8px; }
     .kw-hourly i {
@@ -1656,10 +1671,21 @@ if (profiles.red) {
         '</div>' +
         '<div class="kw-stats-grid">' +
           '<div class="kw-stat"><b id="kw-today">0</b><span>今日按键</span></div>' +
+          '<div class="kw-stat"><b id="kw-week">0</b><span>本周（周一起）</span></div>' +
+          '<div class="kw-stat"><b id="kw-month">0</b><span>本月</span></div>' +
           '<div class="kw-stat"><b id="kw-rate">0</b><span>每分钟</span></div>' +
           '<div class="kw-stat"><b id="kw-session">0</b><span>本次运行</span></div>' +
           '<div class="kw-stat"><b id="kw-total">0</b><span>累计</span></div>' +
         '</div>' +
+        '<div class="kw-trend-head">' +
+          '<span class="kw-trend-title">近 30 天打字趋势</span>' +
+          '<span class="kw-trend-sub"><i></i>每天按键次数</span>' +
+        '</div>' +
+        '<div class="kw-trend">' +
+          '<svg id="kw-trend-svg" viewBox="0 0 720 168" preserveAspectRatio="none" aria-label="近 30 天每日按键趋势"></svg>' +
+          '<div class="kw-trend-tip" id="kw-trend-tip" hidden></div>' +
+        '</div>' +
+        '<div class="kw-trend-axis" id="kw-trend-axis"></div>' +
         '<div class="kw-hourly-title">今日每小时分布</div>' +
         '<div class="kw-hourly" id="kw-hourly" aria-label="今日每小时按键分布"></div>' +
         '<div class="kw-axis"><span>0 点</span><span>6 点</span><span>12 点</span><span>18 点</span><span>23 点</span></div>' +
@@ -1671,6 +1697,8 @@ if (profiles.red) {
       host.parentNode.insertBefore(section, host);
 
       var elToday = document.getElementById('kw-today');
+      var elWeek = document.getElementById('kw-week');
+      var elMonth = document.getElementById('kw-month');
       var elRate = document.getElementById('kw-rate');
       var elSession = document.getElementById('kw-session');
       var elTotal = document.getElementById('kw-total');
@@ -1679,6 +1707,101 @@ if (profiles.red) {
       var elOff = document.getElementById('kw-off-hint');
       var btnToggle = document.getElementById('kw-stats-toggle');
       var btnReset = document.getElementById('kw-stats-reset');
+
+      // ---- 近 30 天趋势曲线（SVG，平滑贝塞尔 + 渐变面积）----
+      var trendSvg = document.getElementById('kw-trend-svg');
+      var trendTip = document.getElementById('kw-trend-tip');
+      var trendAxis = document.getElementById('kw-trend-axis');
+      var trendData = [];
+
+      function trendSmoothPath(p) {
+        if (!p.length) return '';
+        if (p.length === 1) return 'M ' + p[0][0] + ' ' + p[0][1];
+        var d = 'M ' + p[0][0] + ' ' + p[0][1];
+        for (var i = 0; i < p.length - 1; i++) {
+          var p0 = p[i - 1] || p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] || p2;
+          var c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+          var c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+          d += ' C ' + c1x + ' ' + c1y + ', ' + c2x + ' ' + c2y + ', ' + p2[0] + ' ' + p2[1];
+        }
+        return d;
+      }
+
+      function drawTrend(data) {
+        if (!trendSvg || !data || !data.length) return;
+        trendData = data;
+        var W = 720, H = 168, padL = 14, padR = 14, padT = 18, padB = 22;
+        var n = data.length;
+        var max = 1, maxIdx = 0;
+        for (var i = 0; i < n; i++) { if (data[i][1] > max) { max = data[i][1]; maxIdx = i; } }
+
+        var innerW = W - padL - padR, innerH = H - padT - padB;
+        function px(i) { return padL + (n === 1 ? innerW / 2 : innerW * i / (n - 1)); }
+        function py(v) { return padT + innerH * (1 - v / max); }
+
+        var pts = [];
+        for (var j = 0; j < n; j++) pts.push([px(j), py(data[j][1])]);
+
+        var line = trendSmoothPath(pts);
+        var area = line + ' L ' + px(n - 1) + ' ' + (H - padB) + ' L ' + px(0) + ' ' + (H - padB) + ' Z';
+
+        var s = '';
+        s += '<defs>';
+        s += '<linearGradient id="kw-trend-fill" x1="0" y1="0" x2="0" y2="1">';
+        s += '<stop offset="0%" stop-color="#7c63ee" stop-opacity="0.30"/>';
+        s += '<stop offset="65%" stop-color="#9b86ff" stop-opacity="0.10"/>';
+        s += '<stop offset="100%" stop-color="#b7a6ff" stop-opacity="0"/>';
+        s += '</linearGradient>';
+        s += '<linearGradient id="kw-trend-line" x1="0" y1="0" x2="1" y2="0">';
+        s += '<stop offset="0%" stop-color="#8f7bff"/><stop offset="100%" stop-color="#6c5ce7"/>';
+        s += '</linearGradient>';
+        s += '</defs>';
+
+        // 三条横向参考线
+        for (var g = 0; g < 3; g++) {
+          var gy = padT + innerH * g / 2;
+          s += '<line class="kw-trend-grid" x1="' + padL + '" y1="' + gy + '" x2="' + (W - padR) + '" y2="' + gy + '"/>';
+        }
+
+        s += '<path d="' + area + '" fill="url(#kw-trend-fill)"/>';
+        s += '<path d="' + line + '" fill="none" stroke="url(#kw-trend-line)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
+
+        // 峰值点 + 最新点
+        var maxIdx = 0;
+        for (var k = 0; k < n; k++) { if (data[k][1] > data[maxIdx][1]) maxIdx = k; }
+        if (maxIdx !== n - 1) {
+          s += '<circle cx="' + pts[maxIdx][0] + '" cy="' + pts[maxIdx][1] + '" r="3.4" fill="#fff" stroke="#9b86ff" stroke-width="2"/>';
+        }
+        s += '<circle cx="' + pts[n - 1][0] + '" cy="' + pts[n - 1][1] + '" r="5.6" fill="#fff"/>';
+        s += '<circle cx="' + pts[n - 1][0] + '" cy="' + pts[n - 1][1] + '" r="3.1" fill="#6c5ce7"/>';
+
+        // 交互热区
+        for (var t = 0; t < n; t++) {
+          var half = innerW / Math.max(1, n - 1) / 2;
+          s += '<rect class="kw-trend-hit" x="' + (pts[t][0] - half) + '" y="' + padT + '" width="' + (half * 2) +
+            '" height="' + innerH + '" data-i="' + t + '"/>';
+        }
+        trendSvg.innerHTML = s;
+
+        trendAxis.innerHTML = '<span>' + data[0][0] + '</span><span>' + data[Math.floor(n / 2)][0] +
+          '</span><span>' + data[n - 1][0] + '（今天）</span>';
+
+        var rects = trendSvg.querySelectorAll('rect[data-i]');
+        for (var r = 0; r < rects.length; r++) {
+          rects[r].addEventListener('mouseenter', function (ev) {
+            var idx = parseInt(ev.currentTarget.getAttribute('data-i'), 10);
+            var item = trendData[idx];
+            if (!item) return;
+            var box = trendSvg.getBoundingClientRect();
+            var ratio = pts[idx][0] / W;
+            trendTip.innerHTML = item[0] + ' · <b>' + fmt(item[1]) + '</b> 次';
+            trendTip.style.left = (box.width * ratio) + 'px';
+            trendTip.style.top = (box.height * (pts[idx][1] / H)) + 'px';
+            trendTip.hidden = false;
+          });
+          rects[r].addEventListener('mouseleave', function () { trendTip.hidden = true; });
+        }
+      }
 
       var bars = [];
       for (var h = 0; h < 24; h++) {
@@ -1810,9 +1933,12 @@ if (profiles.red) {
         elOff.hidden = on;
 
         elToday.textContent = fmt(d.today);
+        elWeek.textContent = fmt(d.week);
+        elMonth.textContent = fmt(d.month);
         elRate.textContent = fmt(d.rate);
         elSession.textContent = fmt(d.session);
         elTotal.textContent = fmt(d.total);
+        drawTrend(d.daily || []);
 
         var hourly = d.hourly || [];
         var max = 1;
