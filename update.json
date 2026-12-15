@@ -1,5 +1,5 @@
 {
-  "version": "0.6.4",
-  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/6fdf8a93c0152b7623a71437322eb970504cf3b0/dist/Keyworld-Windows.zip",
-  "notes": "修复重复启动会在托盘留下两个图标：现在加了单实例保护，第二次双击只会唤起已经在跑的那个实例并弹出卡片，不会多开进程。"
+  "version": "0.6.5",
+  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/13e3166dee8208c99e4117c5a0526d92af4b4b2c/dist/Keyworld-Windows.zip",
+  "notes": "修复后台挂久了突然没声音：Windows 会在低级键盘钩子回调超时后静默卸掉钩子，程序还在但收不到按键。现在钩子回调只入队、统计与发声交给工作线程，并每 45 秒静默自检一次，发现钩子失效自动重装。"
 }
