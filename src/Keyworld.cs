@@ -82,6 +82,31 @@ namespace Keyworld
         [DllImport("user32.dll")]
         static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
 
+        // ---- SendInput：只用来给钩子做自检，注入一个没人会响应的虚拟键 ----
+        [StructLayout(LayoutKind.Sequential)]
+        struct MOUSEINPUT
+        {
+            public int dx; public int dy; public int mouseData; public int dwFlags; public int time; public IntPtr dwExtraInfo;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct KEYBDINPUT
+        {
+            public ushort wVk; public ushort wScan; public int dwFlags; public int time; public IntPtr dwExtraInfo;
+        }
+        [StructLayout(LayoutKind.Explicit)]
+        struct INPUTUNION
+        {
+            [FieldOffset(0)] public MOUSEINPUT mi;
+            [FieldOffset(0)] public KEYBDINPUT ki;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct INPUT
+        {
+            public int type; public INPUTUNION u;
+        }
+        [DllImport("user32.dll", SetLastError = true)]
+        static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+
         [DllImport("user32.dll")]
         static extern bool SetForegroundWindow(IntPtr hWnd);
 
@@ -106,7 +131,7 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.6.4";
+        const string AppVersion = "0.6.5";
         // 内置更新清单地址（按顺序尝试，第一个通了就用它）
         static readonly string[] DefaultManifestUrls = new string[] {
             "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
@@ -141,6 +166,23 @@ namespace Keyworld
         static readonly Dictionary<string, DateTime> heldCodes = new Dictionary<string, DateTime>();
         static readonly object heldLock = new object();
         static int hookError = 0;
+
+        // ---- 钩子事件队列：回调里只入队，统计/发声/推送给工作线程做 ----
+        // 低级键盘钩子的回调一旦超时（默认约 1 秒），Windows 会把钩子静默卸掉，
+        // 之后托盘还在、程序还在，但再也收不到按键——这就是"突然没声音"的真正原因。
+        class KeyEvt
+        {
+            public string Code;
+            public bool Down;
+            public bool Repeat;
+        }
+        static readonly Queue<KeyEvt> keyQueue = new Queue<KeyEvt>();
+        static readonly object keyQueueLock = new object();
+        static long hookTick = 0;              // 最近一次收到按键的时间戳（Environment.TickCount）
+        static volatile bool hookTestSeen = false;   // 自检注入的按键是否被钩子收到
+        static volatile bool hookTestPending = false;
+        static volatile bool hookReinstallRequested = false;
+        static int hookReinstalls = 0;
 
         // ---- 按键统计 ----
         static readonly object statsLock = new object();
@@ -238,6 +280,11 @@ namespace Keyworld
 
             hookId = SetWindowsHookEx(WH_KEYBOARD_LL, hookDelegate, GetModuleHandle(null), 0);
             if (hookId == IntPtr.Zero) hookError = Marshal.GetLastWin32Error();
+            hookTick = Environment.TickCount;
+
+            Thread keyWorker = new Thread(new ThreadStart(KeyWorkerLoop));
+            keyWorker.IsBackground = true;
+            keyWorker.Start();
 
             InitTray();
 
@@ -282,6 +329,24 @@ namespace Keyworld
             sweep.Interval = 120;
             sweep.Tick += delegate { try { audio.Sweep(); } catch { } };
             sweep.Start();
+
+            // 钩子自检：静默 45 秒后注入一个无主按键试探，收不到就重装钩子
+            System.Windows.Forms.Timer hookWatch = new System.Windows.Forms.Timer();
+            hookWatch.Interval = 3000;
+            hookWatch.Tick += delegate
+            {
+                try
+                {
+                    if (hookReinstallRequested)
+                    {
+                        hookReinstallRequested = false;
+                        ReinstallHook();
+                    }
+                    HookWatchdog();
+                }
+                catch { }
+            };
+            hookWatch.Start();
 
             // 输出设备看门狗：插拔耳机 / 蓝牙音箱上下线后自动把播放流搬到新设备
             System.Windows.Forms.Timer deviceWatch = new System.Windows.Forms.Timer();
@@ -2352,6 +2417,9 @@ namespace Keyworld
                         ",\"hookError\":" + hookError +
                         ",\"active\":" + (backgroundActive ? "true" : "false") +
                         ",\"keys\":" + keyEventCount +
+                        ",\"hookReinstalls\":" + hookReinstalls +
+                        ",\"hookIdleSec\":" + (unchecked(Environment.TickCount - (int)hookTick) / 1000) +
+                        ",\"queued\":" + QueuedKeys() +
                         ",\"clients\":" + n +
                         ",\"audio\":" + (audio.Available ? "true" : "false") +
                         ",\"audioError\":\"" + JsonEscape(audio.DeviceError + audio.LastError) + "\"" +
@@ -2413,6 +2481,18 @@ namespace Keyworld
                     }
                     WriteResponse(stream, "200 OK", "application/json; charset=utf-8",
                         Encoding.UTF8.GetBytes("{\"ok\":true}"));
+                    connection.Close();
+                    return;
+                }
+
+                if (path == "/hook-reinstall")
+                {
+                    // 手动重装键盘钩子（自检救不回来时用，也给自动化测试验证这条路径）。
+                    // 注意：SetWindowsHookEx 必须在有消息循环的主线程上调用，
+                    // 这里只置标志，交给界面定时器去做，否则装上的钩子永远不会触发。
+                    hookReinstallRequested = true;
+                    WriteResponse(stream, "200 OK", "application/json; charset=utf-8",
+                        Encoding.UTF8.GetBytes("{\"ok\":true,\"queued\":true,\"reinstalls\":" + hookReinstalls + "}"));
                     connection.Close();
                     return;
                 }
@@ -2757,6 +2837,9 @@ namespace Keyworld
 
         // ---------------- keyboard hook ----------------
 
+        // 自检用的虚拟键：0xE8 没有分配功能，任何程序都不会有反应
+        const int VK_SELFTEST = 0xE8;
+
         static IntPtr HookProcImpl(int nCode, IntPtr wParam, IntPtr lParam)
         {
             if (nCode >= 0)
@@ -2767,12 +2850,16 @@ namespace Keyworld
                 if (down || up)
                 {
                     KBDLLHOOKSTRUCT data = (KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(KBDLLHOOKSTRUCT));
+                    hookTick = Environment.TickCount;
+                    if (data.vkCode == VK_SELFTEST)
+                    {
+                        hookTestSeen = true;
+                        return CallNextHookEx(hookId, nCode, wParam, lParam);
+                    }
                     string code = VkToCode(data.vkCode, data.scanCode, (data.flags & LLKHF_EXTENDED) != 0);
                     if (code != null)
                     {
                         keyEventCount++;
-                        // 统计与后台音效开关无关，只要程序在跑就计数
-                        if (down) CountKey(code);
                         // 按住不放时系统会不断重复 keydown，重复事件不再发声，
                         // 否则缓冲区排队会让声音越拖越晚，松手后还在响。
                         bool repeat = false;
@@ -2791,23 +2878,108 @@ namespace Keyworld
                                 heldCodes.Remove(code);
                             }
                         }
-                        if (!repeat && backgroundActive)
+                        // 回调里只入队：写注册表、写 socket、开声卡都放到工作线程，
+                        // 保证回调几微秒就返回，微软那 1 秒超时就永远踩不到。
+                        KeyEvt evt = new KeyEvt();
+                        evt.Code = code;
+                        evt.Down = down;
+                        evt.Repeat = repeat;
+                        lock (keyQueueLock)
                         {
-                            // 窗口在前台时由页面自己发声；其余情况由外壳直接输出到声卡，
-                            // 这样把窗口收进托盘后声音仍然在。
-                            if (!OwnWindowForeground())
-                            {
-                                try { audio.Play(code, !down); } catch { }
-                            }
-                            else
-                            {
-                                Broadcast("{\"type\":\"key\",\"code\":\"" + code + "\",\"down\":" + (down ? "true" : "false") + "}");
-                            }
+                            if (keyQueue.Count < 128) keyQueue.Enqueue(evt);
+                            Monitor.Pulse(keyQueueLock);
                         }
                     }
                 }
             }
             return CallNextHookEx(hookId, nCode, wParam, lParam);
+        }
+
+        // 工作线程：统计、发声、给页面推送
+        static void KeyWorkerLoop()
+        {
+            while (true)
+            {
+                KeyEvt evt = null;
+                lock (keyQueueLock)
+                {
+                    if (keyQueue.Count == 0) Monitor.Wait(keyQueueLock, 1000);
+                    if (keyQueue.Count > 0) evt = keyQueue.Dequeue();
+                }
+                if (evt == null) continue;
+                try
+                {
+                    // 统计与后台音效开关无关，只要程序在跑就计数
+                    if (evt.Down) CountKey(evt.Code);
+                    if (!evt.Repeat && backgroundActive)
+                    {
+                        // 窗口在前台时由页面自己发声；其余情况由外壳直接输出到声卡，
+                        // 这样把窗口收进托盘后声音仍然在。
+                        if (!OwnWindowForeground())
+                        {
+                            try { audio.Play(evt.Code, !evt.Down); } catch { }
+                        }
+                        else
+                        {
+                            Broadcast("{\"type\":\"key\",\"code\":\"" + evt.Code + "\",\"down\":" + (evt.Down ? "true" : "false") + "}");
+                        }
+                    }
+                }
+                catch { }
+            }
+        }
+
+        // 重装钩子：Windows 静默卸掉之后只能重新 SetWindowsHookEx
+        static void ReinstallHook()
+        {
+            try { if (hookId != IntPtr.Zero) UnhookWindowsHookEx(hookId); } catch { }
+            hookId = SetWindowsHookEx(WH_KEYBOARD_LL, hookDelegate, GetModuleHandle(null), 0);
+            hookError = hookId == IntPtr.Zero ? Marshal.GetLastWin32Error() : 0;
+            hookReinstalls++;
+            hookTick = Environment.TickCount;
+            lock (heldLock) heldCodes.Clear();
+        }
+
+        // 自检：安静超过 45 秒就注入一个无主按键，看钩子还活着没有
+        static int QueuedKeys()
+        {
+            lock (keyQueueLock) return keyQueue.Count;
+        }
+
+        static void HookWatchdog()
+        {
+            if (hookTestPending)
+            {
+                hookTestPending = false;
+                if (!hookTestSeen) ReinstallHook();
+                return;
+            }
+            if (hookId == IntPtr.Zero)
+            {
+                ReinstallHook();
+                return;
+            }
+            int idle = unchecked(Environment.TickCount - (int)hookTick);
+            if (idle < 45000 || idle < 0) return;   // 刚有按键，肯定活着
+            hookTestSeen = false;
+            hookTestPending = true;
+            SendSelfTestKey();
+        }
+
+        static void SendSelfTestKey()
+        {
+            try
+            {
+                INPUT[] arr = new INPUT[2];
+                int size = Marshal.SizeOf(typeof(INPUT));
+                arr[0].type = 1;   // INPUT_KEYBOARD
+                arr[0].u.ki.wVk = (ushort)VK_SELFTEST;
+                arr[1].type = 1;
+                arr[1].u.ki.wVk = (ushort)VK_SELFTEST;
+                arr[1].u.ki.dwFlags = 2;   // KEYEVENTF_KEYUP
+                SendInput(2, arr, size);
+            }
+            catch { }
         }
 
         static string VkToCode(int vk, int scan, bool extended)
