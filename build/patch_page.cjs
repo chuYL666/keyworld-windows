@@ -1004,10 +1004,12 @@ const shim = `
 
 html = html.replace(/\s*<\/body>/, shim + '</body>');
 
-// 窗口（Edge --app）和任务栏的图标取页面 favicon，指到程序目录里的 app.ico，
-// 这样标题栏、任务栏、托盘、快捷方式看到的是同一枚紫色键盘图标
-html = html.replace(/(<meta charset="UTF-8">)/i,
-  '$1\n  <link rel="icon" type="image/x-icon" href="./app.ico">');
+// 窗口（Edge --app）和任务栏的图标取页面 favicon。这里给一串尺寸的 PNG，
+// 让 Chromium 按需要的实际像素挑对应那张，避免把 16px 拉伸到 40px 变糊
+const iconLinks = [16, 20, 24, 32, 40, 48, 64, 96, 128, 192, 256]
+  .map(s => `  <link rel="icon" type="image/png" sizes="${s}x${s}" href="./icons/favicon-${s}.png">`)
+  .join('\n') + '\n  <link rel="icon" type="image/x-icon" href="./app.ico">';
+html = html.replace(/(<meta charset="UTF-8">)/i, '$1\n' + iconLinks);
 
 // 把 PBT 键帽版本和内嵌清单里的同名轴体区分开，避免看起来像重复/漏项
 const startTag = html.indexOf('window.keyworldCatalog');

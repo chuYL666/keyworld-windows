@@ -131,7 +131,7 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.6.6";
+        const string AppVersion = "0.6.8";
         // 内置更新清单地址（按顺序尝试，第一个通了就用它）
         static readonly string[] DefaultManifestUrls = new string[] {
             "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
@@ -3058,6 +3058,65 @@ namespace Keyworld
 
         // ---------------- window ----------------
 
+        const int WM_SETICON = 0x0080;
+
+        [DllImport("user32.dll")]
+        static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+        static Icon winIconBig, winIconSmall;
+
+        // Edge 的 --app 窗口默认只拿网页 favicon（16px 级别）当窗口图标，
+        // 系统缩放到任务栏尺寸就发虚。这里直接把 exe 目录的 app.ico 大尺寸
+        // 强行贴到窗口上（ICON_BIG 用 64px，ICON_SMALL 用 32px）。
+        static void SetWindowIcon(IntPtr h)
+        {
+            try
+            {
+                if (winIconBig == null)
+                {
+                    string p = Path.Combine(baseDir, "app.ico");
+                    if (File.Exists(p))
+                    {
+                        winIconBig = new Icon(p, 64, 64);
+                        winIconSmall = new Icon(p, 32, 32);
+                    }
+                    else
+                    {
+                        winIconBig = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                        winIconSmall = winIconBig;
+                    }
+                }
+                SendMessage(h, WM_SETICON, (IntPtr)1, winIconBig.Handle);
+                SendMessage(h, WM_SETICON, (IntPtr)0, winIconSmall.Handle);
+            }
+            catch { }
+        }
+
+        // 页面加载过程中 Chromium 会把图标换回 favicon，所以隔一阵补贴几次
+        static void ApplyWindowIconLater()
+        {
+            Thread t = new Thread(new ThreadStart(delegate
+            {
+                int patched = 0;
+                for (int i = 0; i < 24 && patched < 6; i++)
+                {
+                    Thread.Sleep(350);
+                    try
+                    {
+                        if (edgeProcess == null || edgeProcess.HasExited) return;
+                        edgeProcess.Refresh();
+                        IntPtr h = edgeProcess.MainWindowHandle;
+                        if (h == IntPtr.Zero) continue;
+                        SetWindowIcon(h);
+                        patched++;
+                    }
+                    catch { }
+                }
+            }));
+            t.IsBackground = true;
+            t.Start();
+        }
+
         static void LaunchWindow()
         {
             string url = "http://127.0.0.1:" + port + "/index.html";
@@ -3087,6 +3146,7 @@ namespace Keyworld
                 {
                     try { edgeProcess = Process.GetProcessById(pi.dwProcessId); }
                     catch { }
+                    ApplyWindowIconLater();
                     return;
                 }
             }

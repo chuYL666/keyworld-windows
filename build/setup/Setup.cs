@@ -15,7 +15,7 @@ using Microsoft.Win32;
 static class Program
 {
     public const string AppName = "Keyworld";
-    public const string AppVersion = "0.6.6";
+    public const string AppVersion = "0.6.8";
     public const string Publisher = "chuYL666";
     public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Keyworld";
     public const string SettingsKey = @"Software\Keyworld";
