@@ -1,6 +1,6 @@
 {
-  "version": "0.6.6",
-  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/f716507c14b905589bb2c658508be2e2fec5b9a7/dist/Keyworld-Windows.zip",
-  "installer": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/f716507c14b905589bb2c658508be2e2fec5b9a7/dist/Keyworld-Setup.exe",
-  "notes": "托盘、窗口标题栏、任务栏、桌面快捷方式统一换成紫色键盘图标：重画了 10 个尺寸的 ico（16/20px 用简化键位，不再糊成一团），托盘图标装完就有、缺了也能从 exe 内嵌图标回退。"
+  "version": "0.6.8",
+  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/4d516aba9052bde5d7181f1bb2a2d37427fc19c8/dist/Keyworld-Windows.zip",
+  "installer": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/4d516aba9052bde5d7181f1bb2a2d37427fc19c8/dist/Keyworld-Setup.exe",
+  "notes": "窗口和任务栏图标不再发虚：启动后把 64px 的图标直接贴到 Edge 应用窗口上，favicon 也换成 16–256 多档 PNG，标题栏和任务栏都清楚。"
 }
