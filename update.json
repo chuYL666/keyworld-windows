@@ -1,6 +1,6 @@
 {
-  "version": "0.6.5",
-  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/f71e913ac4e0afa95e70b2ea905887578633682c/dist/Keyworld-Windows.zip",
-  "installer": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/f71e913ac4e0afa95e70b2ea905887578633682c/dist/Keyworld-Setup.exe",
-  "notes": "新增 Windows 安装包 Keyworld-Setup.exe：向导式安装、自动建快捷方式、可写开机自启、可在设置里正常卸载、再次运行即覆盖升级；便携 zip 仍然提供。程序本体仍是 0.6.5（修复后台挂久了突然没声音、托盘双图标）。"
+  "version": "0.6.6",
+  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/f716507c14b905589bb2c658508be2e2fec5b9a7/dist/Keyworld-Windows.zip",
+  "installer": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/f716507c14b905589bb2c658508be2e2fec5b9a7/dist/Keyworld-Setup.exe",
+  "notes": "托盘、窗口标题栏、任务栏、桌面快捷方式统一换成紫色键盘图标：重画了 10 个尺寸的 ico（16/20px 用简化键位，不再糊成一团），托盘图标装完就有、缺了也能从 exe 内嵌图标回退。"
 }
