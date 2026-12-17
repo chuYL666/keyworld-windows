@@ -6,8 +6,17 @@ WinForms 重写了外壳，界面沿用原版网页，声音素材从原版安�
 
 ## 直接使用
 
-下载 `dist/Keyworld-Windows.zip` 解压，双击 `Keyworld.exe`。需要系统自带 Microsoft Edge
-作为界面渲染引擎（Win10/11 都有）。
+**方式一：安装包（推荐）** —— 下载 `dist/Keyworld-Setup.exe` 双击，选安装位置后点「安装」。
+默认装到 `%LOCALAPPDATA%\Programs\Keyworld`，装的时候会顺手建桌面和开始菜单快捷方式、
+勾上开机自启；不需要管理员权限，装完在「设置 → 应用」里能看到 Keyworld 并能正常卸载。
+升级时直接再运行一次安装包，会覆盖旧版本、保留轴体偏好和按键统计。
+支持静默：`Keyworld-Setup.exe /S`（等同于 `--silent`）、`--dir=<路径>` 指定目录、
+`uninstall.exe --uninstall /S` 静默卸载。
+
+**方式二：便携包** —— 下载 `dist/Keyworld-Windows.zip` 解压，双击 `Keyworld.exe`，
+不写注册表安装信息，整个目录复制走就能用。
+
+两种方式都需要系统自带 Microsoft Edge 作为界面渲染引擎（Win10/11 都有）。
 
 ## 功能
 
@@ -33,6 +42,9 @@ app/index.html          界面（原版网页 + 一小段 Windows 桥接脚本�
 app/sounds/*.wav        41 套轴体录音
 app/sounds/*.json       每套录音的按键片段索引
 build/build.ps1         编译脚本（用系统自带 csc.exe，无需 VS / .NET SDK）
+build/build_setup.ps1   打包安装包（生成 dist/Keyworld-Setup.exe）
+build/setup/Setup.cs    安装/卸载向导（WinForms 自绘，内嵌 payload）
+build/setup/payload.ps1 把运行时文件打成自定义容器 payload.bin
 build/patch_page.cjs    从原版网页生成 app/index.html
 src/Keyworld.cs         主程序源码（C# 5）
 dist/                   发行包与更新清单

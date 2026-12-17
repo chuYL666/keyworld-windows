@@ -9,9 +9,22 @@ Keyworld for Windows —— 使用说明
 
 怎么开始
 --------
-1. 双击 Keyworld.exe。
-2. 会弹出一个独立窗口（不是浏览器标签页），里面就是完整的 Keyworld 界面。
-3. 点右上角或卡片里的「试听」，先听一下当前轴体。
+【安装版】双击 Keyworld-Setup.exe：
+1. 安装向导里确认安装位置（默认 %LOCALAPPDATA%\Programs\Keyworld），需要的话点「浏览…」换盘。
+2. 三个复选框默认都勾着：创建桌面快捷方式 / 开机自动启动（只驻留托盘，不弹窗）/
+   安装完成后立即运行。按需要取消。
+3. 点「安装」，进度条走完点「关闭」。装完不用管理员权限，也不装任何驱动或服务。
+4. 卸载：开始菜单「Keyworld → 卸载 Keyworld」，或「设置 → 应用 → Keyworld」，
+   或安装目录里的 uninstall.exe；卸载时可选是否连设置和按键统计一起删掉。
+5. 升级：直接再运行一次新的安装包，覆盖旧文件，轴体偏好和统计都会保留。
+6. 命令行：Keyworld-Setup.exe --silent --dir="D:\Tools\Keyworld"（或 /S），
+   uninstall.exe --uninstall --silent（或 /S）静默卸载。
+
+【便携版】解压 Keyworld-Windows.zip，双击 Keyworld.exe，不写安装信息，目录复制走就能用。
+
+然后：
+1. 会弹出一个独立窗口（不是浏览器标签页），里面就是完整的 Keyworld 界面。
+2. 点右上角或卡片里的「试听」，先听一下当前轴体。
 
 窗口里能做什么
 --------------
