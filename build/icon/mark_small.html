@@ -1,0 +1,26 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}</style>
+</head>
+<body>
+<div id="mark"></div>
+<script>
+  var s = parseInt(new URLSearchParams(location.search).get('s') || '16', 10);
+  // 小尺寸单独画：图标占比更大、线条更粗，16px 才不会糊成一团
+  var pad = Math.max(0, Math.round(s * 0.02));
+  var tile = s - pad * 2;
+  var radius = Math.round(tile * 0.302);
+  var glyph = Math.round(tile * (s <= 20 ? 0.72 : 0.66));
+  var stroke = s <= 20 ? 2.9 : 2.4;
+  var lift = Math.round(tile * 0.0765);
+  var el = document.getElementById('mark');
+  el.style.cssText = 'position:absolute;left:' + pad + 'px;top:' + pad + 'px;' +
+    'width:' + tile + 'px;height:' + tile + 'px;border-radius:' + radius + 'px;' +
+    'background:#6b4bd4;box-shadow:inset 0 -' + lift + 'px 0 #5434b9;' +
+    'display:grid;place-items:center;color:#fff';
+  el.innerHTML = '<svg viewBox="0 0 24 24" style="width:' + glyph + 'px;height:' + glyph + 'px;' +
+    'stroke:currentColor;stroke-width:' + stroke + ';stroke-linecap:round;stroke-linejoin:round;fill:none">' +
+    '<rect x="2" y="5" width="20" height="14" rx="3"/>' +
+    '<path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M9 14h6"/></svg>';
+</script>
+</body></html>

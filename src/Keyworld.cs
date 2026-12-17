@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -131,7 +131,7 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.6.5";
+        const string AppVersion = "0.6.6";
         // 内置更新清单地址（按顺序尝试，第一个通了就用它）
         static readonly string[] DefaultManifestUrls = new string[] {
             "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
@@ -399,12 +399,30 @@ namespace Keyworld
 
         // ---------------- tray ----------------
 
+        // 托盘图标：优先用程序目录的 app.ico（多尺寸，跟快捷方式一致），
+        // 找不到就退回 exe 内嵌图标，避免出现系统默认的白色空白图标
+        static Icon LoadAppIcon()
+        {
+            try
+            {
+                string p = Path.Combine(baseDir, "app.ico");
+                if (File.Exists(p)) return new Icon(p);
+            }
+            catch { }
+            try
+            {
+                Icon e = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                if (e != null) return e;
+            }
+            catch { }
+            return SystemIcons.Application;
+        }
+
         static void InitTray()
         {
             tray = new NotifyIcon();
             tray.Text = "Keyworld";
-            try { tray.Icon = new Icon(Path.Combine(baseDir, "app.ico")); }
-            catch { tray.Icon = SystemIcons.Application; }
+            tray.Icon = LoadAppIcon();
             tray.Visible = true;
 
             // 不再用系统自带的右键菜单（灰白方框，很单调），

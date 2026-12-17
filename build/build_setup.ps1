@@ -16,6 +16,7 @@ New-Item -ItemType Directory -Path $stage | Out-Null
 Push-Location $root
 try {
   Copy-Item Keyworld.exe $stage -Force
+  Copy-Item app.ico $stage -Force          # 托盘/快捷方式图标，放在 exe 同目录
   Copy-Item app $stage -Recurse -Force
   if (Test-Path 使用说明.txt) { Copy-Item 使用说明.txt $stage -Force }
 
