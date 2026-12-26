@@ -131,7 +131,7 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.6.8";
+        const string AppVersion = "0.6.9";
         // 内置更新清单地址（按顺序尝试，第一个通了就用它）
         static readonly string[] DefaultManifestUrls = new string[] {
             "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
@@ -548,15 +548,24 @@ namespace Keyworld
             public Color Fg = Color.FromArgb(86, 71, 186);
             public bool Primary = false;
             public int Radius = 15;
+            // 四周留白：本体按 Inset 内缩绘制，剩下的空位用来浮起、压扁和发光
+            public int Inset = 0;
+            public int InsetY = 0;
+            public int InsetB = 0;
             bool hover = false;
+
+            // 浮岛让位动画：0 = 静止，>0 表示正在播放（秒）
+            double animT = -1;
+            System.Windows.Forms.Timer anim;
 
             public PillButton()
             {
                 SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
-                    ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor, true);
+                    ControlStyles.UserPaint, true);
                 FlatStyle = FlatStyle.Flat;
                 FlatAppearance.BorderSize = 0;
-                BackColor = Color.Transparent;
+                // 用卡片底色而不是透明底：透明底在非整数缩放下会在控件四边漏出 1px 灰缝
+                BackColor = Color.FromArgb(253, 252, 255);
                 Cursor = Cursors.Hand;
                 Font = new Font("Microsoft YaHei UI", 9f);
                 Size = new Size(96, 32);
@@ -565,15 +574,145 @@ namespace Keyworld
             protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
             protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
 
+            // 按下去就起跳，不等松开，手感更跟手
+            protected override void OnMouseDown(MouseEventArgs e)
+            {
+                PlayIsland();
+                base.OnMouseDown(e);
+            }
+
+            protected override void OnKeyDown(KeyEventArgs e)
+            {
+                if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) PlayIsland();
+                base.OnKeyDown(e);
+            }
+
+            void PlayIsland()
+            {
+                animT = 0;
+                if (anim == null)
+                {
+                    anim = new System.Windows.Forms.Timer();
+                    anim.Interval = 15;
+                    anim.Tick += delegate
+                    {
+                        animT += 0.015;
+                        if (animT > 0.62) { animT = -1; anim.Stop(); }
+                        Invalidate();
+                    };
+                }
+                if (!anim.Enabled) anim.Start();
+                Invalidate();
+            }
+
+            static double Smooth(double a, double b, double t)
+            {
+                if (t <= a) return 0;
+                if (t >= b) return 1;
+                double u = (t - a) / (b - a);
+                return u * u * (3 - 2 * u);
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing && anim != null) { try { anim.Stop(); anim.Dispose(); } catch { } anim = null; }
+                base.Dispose(disposing);
+            }
+
             protected override void OnPaint(PaintEventArgs e)
             {
-                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                // 先把卡片底色铺满，否则圆角外面会透出黑块
-                using (SolidBrush card = new SolidBrush(Color.FromArgb(253, 252, 255)))
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                // 整块铺满卡片底色：Clear 一直盖到最外一列像素，避免边界留 1px 缝
+                g.Clear(Color.FromArgb(253, 252, 255));
+
+                Rectangle r = new Rectangle(Inset, InsetY, Width - Inset * 2 - 1, Height - InsetY - InsetB - 1);
+                if (r.Width < 4 || r.Height < 4) r = new Rectangle(0, 0, Width - 1, Height - 1);
+
+                // ---- 浮岛让位的三条曲线：抬起、压扁、回弹 ----
+                float lift = 0f, squash = 0f, glowA = 0f, ringU = 0f, ringA = 0f;
+                if (animT >= 0)
                 {
-                    e.Graphics.FillRectangle(card, ClientRectangle);
+                    double d = animT;
+                    double u = Math.Min(1.0, d / 0.52);
+                    double arrive = 1 - Math.Exp(-8.0 * d) * (Math.Cos(24.0 * d) + (8.0 / 24.0) * Math.Sin(24.0 * d));
+                    double fall = 1 - Smooth(0.52, 1.0, u);
+                    lift = (float)(Math.Max(0, arrive) * fall);
+                    if (d < 0.14) { double p = 1 - d / 0.14; squash = (float)(p * p); }
+                    glowA = (float)(Math.Min(1, d / 0.08) * (1 - Smooth(0.09, 0.46, d)) * 0.44);
+                    ringU = (float)Math.Min(1, d / 0.46);
+                    ringA = (float)((1 - ringU) * (1 - ringU) * 0.55);
                 }
-                Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
+
+                // 抬起高度：尽量吃掉上下留白，视觉上真的离台
+                float liftMax = Math.Min(r.Height * 0.24f, Math.Max(4, InsetY - 8));
+                float liftPx = liftMax * lift;
+
+                // 底座让位：本体离开后，槽底积一层浅浅的紫影（只在后半段，读起来是凹槽不是第二个胶囊）
+                if (lift > 0.02f)
+                {
+                    int halfH = Math.Max(4, r.Height / 2);
+                    using (GraphicsPath slot = RoundRectPath(r, Radius))
+                    using (LinearGradientBrush lb = new LinearGradientBrush(
+                        new Rectangle(r.X, r.Y + halfH, r.Width, r.Height - halfH + 1),
+                        Color.FromArgb(0, 108, 88, 168),
+                        Color.FromArgb((int)(30 * lift), 108, 88, 168), 90f))
+                    {
+                        g.FillPath(lb, slot);
+                    }
+                }
+
+                // 柔影：跟着抬起的本体走，离台的感觉靠它
+                if (lift > 0.03f && InsetB > 2)
+                {
+                    int shH = Math.Max(5, (int)(InsetB * 1.2f));
+                    Rectangle sh = new Rectangle(r.X + Inset * 2, r.Y + r.Height - shH / 2 - (int)liftPx + 2,
+                        r.Width - Inset * 4, shH);
+                    if (sh.Width > 6)
+                    {
+                        using (GraphicsPath sp = RoundRectPath(sh, shH / 2))
+                        using (PathGradientBrush sb = new PathGradientBrush(sp))
+                        {
+                            sb.CenterColor = Color.FromArgb((int)(70 * lift), 104, 84, 156);
+                            sb.SurroundColors = new Color[] { Color.FromArgb(0, 104, 84, 156) };
+                            g.FillPath(sb, sp);
+                        }
+                    }
+                }
+
+                GraphicsState st = g.Save();
+                if (lift > 0.001f || squash > 0.001f)
+                {
+                    float cx = r.X + r.Width / 2f, cy = r.Y + r.Height / 2f;
+                    float sx = 1f + 0.035f * lift + 0.05f * squash;
+                    float sy = 1f + 0.035f * lift - 0.07f * squash;
+                    g.TranslateTransform(cx, cy - liftPx);
+                    g.ScaleTransform(sx, sy);
+                    g.TranslateTransform(-cx, -cy);
+                }
+
+                // 薄荷光晕：贴着抬起后的本体往外散，外面再补一道细边
+                if (glowA > 0.004f)
+                {
+                    int gx = Math.Max(4, Inset + 2), gy = Math.Max(4, InsetY / 3);
+                    Rectangle grow = Rectangle.Inflate(r, gx, gy);
+                    if (grow.Width > 4 && grow.Height > 4)
+                    {
+                        using (GraphicsPath gp = RoundRectPath(grow, Radius + gx))
+                        using (PathGradientBrush pb = new PathGradientBrush(gp))
+                        {
+                            pb.CenterColor = Color.FromArgb((int)(Math.Min(230, 255 * glowA)), 92, 234, 180);
+                            pb.SurroundColors = new Color[] { Color.FromArgb(0, 96, 236, 184) };
+                            g.FillPath(pb, gp);
+                        }
+                    }
+                    using (GraphicsPath rp = RoundRectPath(r, Radius))
+                    using (Pen rp2 = new Pen(Color.FromArgb((int)(190 * glowA), 112, 236, 188), 1.6f))
+                    {
+                        g.DrawPath(rp2, rp);
+                    }
+                }
+
                 using (GraphicsPath p = RoundRectPath(r, Radius))
                 {
                     if (Primary)
@@ -581,20 +720,33 @@ namespace Keyworld
                         using (LinearGradientBrush brush = new LinearGradientBrush(r,
                             Color.FromArgb(126, 99, 240), Color.FromArgb(163, 135, 255), 35f))
                         {
-                            e.Graphics.FillPath(brush, p);
+                            g.FillPath(brush, p);
                         }
                     }
                     else
                     {
                         Color fill = hover ? BgHover : Bg;
-                        using (SolidBrush brush = new SolidBrush(fill)) e.Graphics.FillPath(brush, p);
+                        // 抬起时本体提亮一点，像被光托起来
+                        if (lift > 0.02f)
+                        {
+                            fill = Color.FromArgb(
+                                Math.Min(255, fill.R + (int)(10 * lift)),
+                                Math.Min(255, fill.G + (int)(12 * lift)),
+                                Math.Min(255, fill.B + (int)(8 * lift)));
+                        }
+                        using (SolidBrush brush = new SolidBrush(fill)) g.FillPath(brush, p);
                         using (Pen pen = new Pen(hover ? Color.FromArgb(196, 182, 250) : BorderColor))
                         {
-                            e.Graphics.DrawPath(pen, p);
+                            g.DrawPath(pen, p);
                         }
                     }
                 }
-                TextRenderer.DrawText(e.Graphics, Text, Font, r,
+                g.Restore(st);
+
+
+
+                Rectangle tr = new Rectangle(r.X, r.Y - (int)Math.Round(liftPx), r.Width, r.Height);
+                TextRenderer.DrawText(g, Text, Font, tr,
                     Primary ? Color.White : (hover ? Color.FromArgb(66, 51, 168) : Fg),
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             }
@@ -787,6 +939,7 @@ namespace Keyworld
                 SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint |
                     ControlStyles.UserPaint, true);
                 AutoScaleMode = AutoScaleMode.None;
+                BackColor = Color.FromArgb(253, 252, 255);   // 底色同卡片，子控件边缘不会漏灰
                 TitleFont = new Font("Microsoft YaHei UI", 14f, FontStyle.Bold);
                 SubFont = new Font("Microsoft YaHei UI", 8f);
                 VersionFont = new Font("Microsoft YaHei UI", 8f, FontStyle.Bold);
@@ -937,10 +1090,14 @@ namespace Keyworld
             f.Controls.Add(trend);
 
             // ---- 六个胶囊按钮 ----
-            int bx = Sc(20), by = Sc(276), bw = Sc(96), bh = Sc(32), gap = Sc(10);
+            int bx = Sc(20), by = Sc(274), bw = Sc(96), bh = Sc(32), gap = Sc(10);
+            int padX = Sc(4), padY = Sc(9), padB = Sc(4);   // 给浮起/光晕留的边，视觉尺寸不变
             PillButton bgBtn = new PillButton();
             bgBtn.Radius = Sc(15);
-            bgBtn.SetBounds(bx, by, bw, bh);
+            bgBtn.Inset = padX;
+            bgBtn.InsetY = padY;
+            bgBtn.InsetB = padB;
+            bgBtn.SetBounds(bx - padX, by - padY, bw + padX * 2, bh + padY + padB);
             SetToggleStyle(bgBtn, backgroundActive, backgroundActive ? "后台音效 开" : "后台音效 关");
             bgBtn.Click += delegate
             {
@@ -953,7 +1110,10 @@ namespace Keyworld
 
             PillButton testBtn = new PillButton();
             testBtn.Radius = Sc(15);
-            testBtn.SetBounds(bx + bw + gap, by, bw, bh);
+            testBtn.Inset = padX;
+            testBtn.InsetY = padY;
+            testBtn.InsetB = padB;
+            testBtn.SetBounds(bx + bw + gap - padX, by - padY, bw + padX * 2, bh + padY + padB);
             testBtn.Text = "测试声音";
             testBtn.Click += delegate
             {
@@ -970,7 +1130,10 @@ namespace Keyworld
 
             PillButton autoBtn = new PillButton();
             autoBtn.Radius = Sc(15);
-            autoBtn.SetBounds(bx + (bw + gap) * 2, by, bw, bh);
+            autoBtn.Inset = padX;
+            autoBtn.InsetY = padY;
+            autoBtn.InsetB = padB;
+            autoBtn.SetBounds(bx + (bw + gap) * 2 - padX, by - padY, bw + padX * 2, bh + padY + padB);
             SetToggleStyle(autoBtn, GetAutostart(), GetAutostart() ? "自启 已开" : "自启 已关");
             autoBtn.Click += delegate
             {
@@ -984,7 +1147,10 @@ namespace Keyworld
             int by2 = by + bh + gap;
             PillButton updateBtn = new PillButton();
             updateBtn.Radius = Sc(15);
-            updateBtn.SetBounds(bx, by2, bw, bh);
+            updateBtn.Inset = padX;
+            updateBtn.InsetY = padY;
+            updateBtn.InsetB = padB;
+            updateBtn.SetBounds(bx - padX, by2 - padY, bw + padX * 2, bh + padY + padB);
             updateBtn.Text = "检查更新";
             updateBtn.Click += delegate
             {
@@ -996,7 +1162,10 @@ namespace Keyworld
 
             PillButton openBtn = new PillButton();
             openBtn.Radius = Sc(15);
-            openBtn.SetBounds(bx + bw + gap, by2, bw, bh);
+            openBtn.Inset = padX;
+            openBtn.InsetY = padY;
+            openBtn.InsetB = padB;
+            openBtn.SetBounds(bx + bw + gap - padX, by2 - padY, bw + padX * 2, bh + padY + padB);
             openBtn.Text = "打开界面";
             openBtn.Primary = true;
             openBtn.Click += delegate { f.Close(); bubbleForm = null; RestoreWindow(); };
@@ -1004,7 +1173,10 @@ namespace Keyworld
 
             PillButton quitBtn = new PillButton();
             quitBtn.Radius = Sc(15);
-            quitBtn.SetBounds(bx + (bw + gap) * 2, by2, bw, bh);
+            quitBtn.Inset = padX;
+            quitBtn.InsetY = padY;
+            quitBtn.InsetB = padB;
+            quitBtn.SetBounds(bx + (bw + gap) * 2 - padX, by2 - padY, bw + padX * 2, bh + padY + padB);
             quitBtn.Text = "退出";
             quitBtn.Fg = Color.FromArgb(160, 70, 92);
             quitBtn.BorderColor = Color.FromArgb(240, 214, 222);
