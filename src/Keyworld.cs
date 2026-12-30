@@ -131,7 +131,7 @@ namespace Keyworld
         const int SW_RESTORE = 9;
 
         // 当前版本号；发布新版本时在外壳递增。
-        const string AppVersion = "0.6.9";
+        const string AppVersion = "0.7.0";
         // 内置更新清单地址（按顺序尝试，第一个通了就用它）
         static readonly string[] DefaultManifestUrls = new string[] {
             "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/update.json",
@@ -3289,12 +3289,29 @@ namespace Keyworld
             t.Start();
         }
 
+        static void PrepareBrowserProfile(string profileDir)
+        {
+            Directory.CreateDirectory(profileDir);
+
+            // 这个独立窗口只用于本地界面，不允许复用 Edge 账号同步、登录或主浏览器配置。
+            // 旧版本目录里若已经残留书签，启动前清掉，避免把账号书签继续带进来。
+            string[] protectedFiles = new[]
+            {
+                "Bookmarks",
+                "Bookmarks.bak"
+            };
+            foreach (string rel in protectedFiles)
+            {
+                try { File.Delete(Path.Combine(profileDir, rel)); } catch { }
+            }
+        }
+
         static void LaunchWindow()
         {
             string url = "http://127.0.0.1:" + port + "/index.html";
             string profileDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KeyworldWeb");
-            Directory.CreateDirectory(profileDir);
+            PrepareBrowserProfile(profileDir);
 
             string[] candidates = new string[]
             {
@@ -3313,7 +3330,11 @@ namespace Keyworld
                     "\" --no-first-run --no-default-browser-check --window-size=1260,920" +
                     " --autoplay-policy=no-user-gesture-required" +
                     " --disable-background-timer-throttling --disable-backgrounding-occluded-windows" +
-                    " --disable-renderer-backgrounding --disable-features=msEdgeSidebarV2";
+                    " --disable-renderer-backgrounding --disable-features=msEdgeSidebarV2" +
+                    " --disable-sync --disable-browser-signin --disable-features=SyncConsent,HistorySync,SendTabToSelf,PasswordSync,BookmarkSync" +
+                    " --disable-features=SidebarSearchSidebar" +
+                    " --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages" +
+                    " --disable-extensions --disable-default-apps";
                 if (CreateProcess(null, cmd, IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, null, ref si, out pi))
                 {
                     try { edgeProcess = Process.GetProcessById(pi.dwProcessId); }

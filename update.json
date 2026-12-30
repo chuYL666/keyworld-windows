@@ -1,6 +1,6 @@
 {
-  "version": "0.6.9",
-  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/16977278f9cd0bf00ebce350a00b4743d3bb7a44/dist/Keyworld-Windows.zip",
-  "installer": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/16977278f9cd0bf00ebce350a00b4743d3bb7a44/dist/Keyworld-Setup.exe",
-  "notes": "托盘气泡里的按钮加了「浮岛让位」动画：按下先压扁再弹起，抬起时底下压出一层柔影、边缘一层薄荷光晕，约 0.6 秒回弹归位；同时修掉按钮四周那圈多余的 1px 细线。"
+  "version": "0.7.0",
+  "url": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/dist/Keyworld-Windows.zip",
+  "installer": "https://gh-proxy.com/https://raw.githubusercontent.com/chuYL666/keyworld-windows/main/dist/Keyworld-Setup.exe",
+  "notes": "隔离独立浏览器窗口：禁用账号同步、登录、书签同步和扩展；启动前清理独立配置里的残留书签，避免浏览器账号书签被带进界面。"
 }
